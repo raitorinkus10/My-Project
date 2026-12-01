@@ -950,13 +950,7 @@
   // Встроенные сервисы Supabase. Кнопка показывается, только если сервис включён в Supabase.
   const SOCIAL = [
     { id: "google", name: "Google", color: "#ea4335", hint: "Gmail" },
-    { id: "facebook", name: "Facebook", color: "#1877f2" },
-    { id: "apple", name: "Apple", color: "#111111" },
-    { id: "azure", name: "Microsoft", color: "#2f6fde", hint: "Outlook, Hotmail" },
-    { id: "twitter", name: "X (Twitter)", color: "#111111" },
-    { id: "linkedin_oidc", name: "LinkedIn", color: "#0a66c2" },
-    { id: "github", name: "GitHub", color: "#24292f" },
-    { id: "discord", name: "Discord", color: "#5865f2" }
+    { id: "facebook", name: "Facebook", color: "#1877f2" }
   ];
   let authSettingsP = null;
   function authSettings() {
@@ -1157,6 +1151,9 @@
           .concat(custom.map((p) => Object.assign({}, p, { off: !p.enabled })))
           .sort((x, y) => (x.off ? 1 : 0) - (y.off ? 1 : 0))
       : SOCIAL.filter((p) => ext[p.id] === true).concat(custom.filter((p) => p.enabled));
+    const order = C.AUTH_ORDER || [];
+    const rank = (p) => { const i = order.indexOf(p.id); return i < 0 ? 99 : i; };
+    list.sort((x, y) => ((x.off ? 100 : 0) + rank(x)) - ((y.off ? 100 : 0) + rank(y)));
     if (list.length) {
       socialBox.replaceChildren(...list.map(socialBtn));
       divider.hidden = false;

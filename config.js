@@ -23,25 +23,22 @@ window.APP_CONFIG = {
   // Логотипы для кнопок входа: загрузите официальные значки сервисов в репозиторий
   // с этими именами. Если файла нет, на кнопке будет первая буква названия.
   AUTH_LOGOS: {
-    "google": "logo-google.svg",
+    "custom:vk": "logo-vk.svg",
     "facebook": "logo-facebook.svg",
-    "apple": "logo-apple.svg",
-    "azure": "logo-microsoft.svg",
-    "twitter": "logo-x.svg",
-    "linkedin_oidc": "logo-linkedin.svg",
-    "github": "logo-github.svg",
-    "discord": "logo-discord.svg",
+    "google": "logo-google.svg",
     "custom:telegram": "logo-telegram.svg",
-    "custom:yandex": "logo-yandex.svg",
-    "custom:mailru": "logo-mailru.svg",
-    "custom:vk": "logo-vk.svg"
+    "custom:yandex": "logo-yandex.svg"
   },
 
+  // Порядок кнопок входа на странице
+  AUTH_ORDER: ["custom:vk", "facebook", "google", "custom:telegram", "custom:yandex"],
+
+  // Telegram, Яндекс и VK подключаются в Supabase как «Custom OAuth Providers».
+  // После подключения поставьте enabled: true у нужного сервиса.
   AUTH_CUSTOM: [
+    { id: "custom:vk",       name: "VK",       color: "#0077ff", enabled: false },
     { id: "custom:telegram", name: "Telegram", color: "#229ed9", enabled: false },
-    { id: "custom:yandex",   name: "Яндекс",   color: "#fc3f1d", enabled: false },
-    { id: "custom:mailru",   name: "Mail.ru",  color: "#005ff9", enabled: false },
-    { id: "custom:vk",       name: "VK",       color: "#0077ff", enabled: false }
+    { id: "custom:yandex",   name: "Яндекс",   color: "#fc3f1d", enabled: false }
   ],
 
   // Сколько объявлений грузить за раз в каталоге
