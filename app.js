@@ -41,6 +41,10 @@
     bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
     trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
+    shop: '<path d="M3 9 4.5 4h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"/>',
+    building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 6h.01M15 6h.01M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 22v-4h4v4"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    devices: '<rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6M9 14v4"/><rect x="17" y="8" width="5" height="12" rx="1.5"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
@@ -93,11 +97,28 @@
       h("p", null, "Проверьте интернет и обновите страницу.")));
     return;
   }
-  const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+  // «Запомнить меня»: сессия в localStorage (остаётся) или в sessionStorage (до закрытия браузера)
+  const REMEMBER_KEY = "rememberMe";
+  const remembered = () => { try { return localStorage.getItem(REMEMBER_KEY) !== "0"; } catch (e) { return true; } };
+  function setRemember(on) { try { localStorage.setItem(REMEMBER_KEY, on ? "1" : "0"); } catch (e) {} }
+  const authStorage = {
+    getItem(k) { try { return (remembered() ? localStorage : sessionStorage).getItem(k); } catch (e) { return null; } },
+    setItem(k, v) { try { (remembered() ? localStorage : sessionStorage).setItem(k, v); } catch (e) {} },
+    removeItem(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }
+  };
+  const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
+    auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
   const CAT = new Map(C.CATEGORIES.map((c) => [c.id, c]));
   const OTHER = { id: "other", name: "Другое", icon: "📦", color: "#64748b" };
   const PHOTO_BASE = C.SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/photos/";
   const LIST_FIELDS = "id,created_at,title,price,currency,category,city,photos,condition,views";
+  const SELLER_COLS = "nickname,display_name,account_type,business_kind,company_name";
+  const LIST_SELECT = LIST_FIELDS + ",seller:profiles(" + SELLER_COLS + ")";
+  const ITEM_SELECT = "id,created_at,updated_at,user_id,title,description,price,currency,category,city,photos,views,condition,seller_name,contact_visibility," +
+    "seller:profiles(id,created_at,avatar,city," + SELLER_COLS + ")";
+  const PROFILE_FIELDS = "id,created_at,nickname,display_name,bio,account_type,business_kind,company_name,city,avatar,contact_visibility";
+  const KIND = { shop: "Магазин", company: "Компания", manufacturer: "Производитель" };
   const CUR = { MDL: "лей", EUR: "€", USD: "$" };
   const COOLDOWN_MS = 60 * 1000;
 
@@ -109,16 +130,72 @@
     const m = (u && u.user_metadata) || {};
     return m.name || m.full_name || m.user_name || (u && u.email ? u.email.split("@")[0] : userIdent(u));
   }
+  // Профиль текущего пользователя (публичная карточка продавца)
+  let myProfile = null;
+  const profileReady = () => !!(user() && myProfile && myProfile.id === user().id);
+  async function loadMyProfile() {
+    const u = user();
+    if (!u) { myProfile = null; paintAuth(); return null; }
+    const { data } = await db.from("profiles").select(PROFILE_FIELDS).eq("id", u.id).maybeSingle();
+    myProfile = data || null;
+    paintAuth();
+    return myProfile;
+  }
+  function sellerTitle(p) {
+    if (!p) return "Продавец";
+    if (p.account_type === "business" && p.company_name) return p.company_name;
+    return p.display_name || p.nickname || "Продавец";
+  }
+  function sellerBadge(p) {
+    if (!p || !p.account_type) return "";
+    return p.account_type === "business" ? (KIND[p.business_kind] || "Компания") : "Частное лицо";
+  }
+  function avatarSrc(p) {
+    if (!p || !p.avatar) return "";
+    return /^https:\/\//.test(p.avatar) ? p.avatar : photoUrl(p.avatar);
+  }
+  function avatarNode(p, cls) {
+    const name = sellerTitle(p);
+    const el = h("div", { class: "avatar " + (cls || ""), style: "--c:" + (p && p.account_type === "business" ? "#3346c4" : "#0fa36b") });
+    const src = avatarSrc(p);
+    if (src) {
+      const img = h("img", { src, alt: "", referrerpolicy: "no-referrer", loading: "lazy" });
+      img.addEventListener("error", () => { el.replaceChildren(name.charAt(0).toUpperCase()); });
+      el.append(img);
+    } else el.append(name.charAt(0).toUpperCase());
+    return el;
+  }
+  function badgeNode(p) {
+    const b = sellerBadge(p);
+    if (!b) return null;
+    return h("span", { class: "acc-badge " + (p.account_type === "business" ? "biz" : "") }, p.account_type === "business" ? icon("shop") : icon("user"), b);
+  }
+  function starsNode(avg, count, label) {
+    const pct = Math.max(0, Math.min(100, (Number(avg) || 0) / 5 * 100));
+    return h("span", { class: "stars-line" },
+      h("span", { class: "stars", "aria-label": "Рейтинг " + (avg || 0) + " из 5" },
+        h("span", { class: "stars-bg" }, "★★★★★"), h("span", { class: "stars-fg", style: "width:" + pct + "%" }, "★★★★★")),
+      count ? h("b", null, String(Number(avg).toFixed(1))) : null,
+      h("small", null, count ? count + " " + plural(count, "отзыв", "отзыва", "отзывов") : "нет отзывов"),
+      label ? h("small", { class: "muted" }, label) : null);
+  }
+  async function loadRatings(userId) {
+    const out = { seller: { avg: 0, count: 0 }, buyer: { avg: 0, count: 0 } };
+    const { data } = await db.from("rating_summary").select("role,avg,count").eq("target_id", userId);
+    (data || []).forEach((r) => { if (out[r.role]) out[r.role] = { avg: Number(r.avg) || 0, count: r.count || 0 }; });
+    return out;
+  }
   function paintAuth() {
     const u = user();
     $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
     const lo = $("#logoutBtn"); if (lo) lo.hidden = !u;
     const du = $("#drawerUser");
-    if (du) { du.hidden = !u; du.textContent = u ? userIdent(u) : ""; }
+    if (du) { du.hidden = !u; du.textContent = u ? (myProfile ? "@" + myProfile.nickname : userIdent(u)) : ""; }
   }
   async function logout() {
     try { await db.auth.signOut(); } catch (e) {}
     session = null;
+    myProfile = null;
     paintAuth();
     toast("Вы вышли из аккаунта");
     location.hash = "#/";
@@ -227,6 +304,8 @@
       h("div", { class: "card-body" },
         h("div", { class: "card-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
         h("div", { class: "card-title" }, it.title),
+        it.seller && it.seller.account_type === "business"
+          ? h("div", { class: "card-seller" }, icon("shop"), h("span", null, sellerTitle(it.seller))) : null,
         h("div", { class: "card-meta" },
           it.city ? h("span", null, icon("pin"), it.city) : null,
           h("span", null, relDate(it.created_at)))));
@@ -282,7 +361,8 @@
       q: p.get("q") || "", cat: p.get("cat") || "", city: p.get("city") || "",
       cond: p.get("cond") || "", cur: p.get("cur") || "",
       min: p.get("min") || "", max: p.get("max") || "",
-      photo: p.get("photo") === "1", sort: p.get("sort") || "new"
+      photo: p.get("photo") === "1", sort: p.get("sort") || "new",
+      seller: p.get("seller") === "private" || p.get("seller") === "business" ? p.get("seller") : ""
     };
   }
   function filtersHash(f) {
@@ -295,7 +375,9 @@
     return "#/catalog" + (s ? "?" + s : "");
   }
   function buildQuery(f) {
-    let q = db.from("listings").select(LIST_FIELDS, { count: "exact" });
+    let q = f.seller
+      ? db.from("listings").select(LIST_FIELDS + ",seller:profiles!inner(" + SELLER_COLS + ")", { count: "exact" }).eq("seller.account_type", f.seller)
+      : db.from("listings").select(LIST_SELECT, { count: "exact" });
     if (f.cat) q = q.eq("category", f.cat);
     const text = clean(f.q);
     if (text) q = q.or("title.ilike.%" + text + "%,description.ilike.%" + text + "%");
@@ -361,7 +443,7 @@
     reveal(view);
 
     const [latestRes, totalRes] = await Promise.all([
-      db.from("listings").select(LIST_FIELDS).order("created_at", { ascending: false }).limit(8),
+      db.from("listings").select(LIST_SELECT).order("created_at", { ascending: false }).limit(8),
       db.from("listings").select("id", { count: "exact", head: true })
     ]);
     if (!alive()) return;
@@ -402,6 +484,7 @@
       field("Валюта", seg("cur", [["", "Любая"], ["MDL", "лей"], ["EUR", "€"], ["USD", "$"]], f.cur)),
       field("Город", h("input", { name: "city", list: "cityList", placeholder: "Любой", value: f.city, "aria-label": "Город" })),
       field("Состояние", seg("cond", [["", "Любое"], ["new", "Новое"], ["used", "Б/у"]], f.cond)),
+      field("Продавец", seg("seller", [["", "Любой"], ["private", "Частные"], ["business", "Компании"]], f.seller)),
       h("label", { class: "check" }, h("input", { type: "checkbox", name: "photo", checked: f.photo }), h("span", null, "Только с фото")),
       h("div", { class: "filters-actions" },
         h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Показать"),
@@ -412,7 +495,8 @@
       location.hash = filtersHash({
         q: f.q, sort: f.sort,
         cat: fd.get("cat") || "", cur: fd.get("cur") || "", city: String(fd.get("city") || "").trim(),
-        cond: fd.get("cond") || "", min: fd.get("min") || "", max: fd.get("max") || "", photo: fd.get("photo") === "on"
+        cond: fd.get("cond") || "", min: fd.get("min") || "", max: fd.get("max") || "", photo: fd.get("photo") === "on",
+        seller: fd.get("seller") || ""
       });
     });
     const panel = h("aside", { class: "filters-panel" },
@@ -429,6 +513,7 @@
     if (f.city) chips.push(["city", f.city]);
     if (f.cond) chips.push(["cond", f.cond === "new" ? "Новое" : "Б/у"]);
     if (f.photo) chips.push(["photo", "С фото"]);
+    if (f.seller) chips.push(["seller", f.seller === "business" ? "Компании и магазины" : "Частные лица"]);
     const activeCount = chips.filter((c) => c[0] !== "q").length;
     const chipRow = chips.length ? h("div", { class: "chips" }, chips.map(([key, label]) =>
       h("button", { type: "button", class: "chip", onclick: () => {
@@ -560,7 +645,7 @@
   async function share(it) {
     const url = location.href;
     try {
-      if (navigator.share) { await navigator.share({ title: it.title, text: it.title + " — " + fmtPrice(it), url }); return; }
+      if (navigator.share) { await navigator.share({ title: it.title, text: it.text || (it.title + " — " + fmtPrice(it)), url }); return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(url); toast("Ссылка скопирована"); }
     catch (e) { toast("Скопируйте ссылку из адресной строки"); }
@@ -570,7 +655,7 @@
     const id = Number(m[1]);
     view.append(h("div", { class: "item-skel" }, h("div", { class: "sk sk-gallery" }),
       h("div", null, h("div", { class: "sk sk-line w40 tall" }), h("div", { class: "sk sk-line" }), h("div", { class: "sk sk-line w60" }))));
-    const { data: it, error } = await db.from("listings").select("*").eq("id", id).maybeSingle();
+    const { data: it, error } = await db.from("listings").select(ITEM_SELECT).eq("id", id).maybeSingle();
     if (!alive()) return;
     if (error) { view.replaceChildren(errorState(error.message, () => router())); return; }
     if (!it) {
@@ -578,6 +663,7 @@
         h("a", { class: "btn btn-primary", href: "#/catalog" }, "Перейти в каталог")));
       return;
     }
+    const seller = it.seller || null;
     document.title = it.title + " — " + C.SITE_NAME;
     const c = catOf(it.category);
     const photos = it.photos || [];
@@ -593,11 +679,25 @@
       db.rpc("add_view", { listing_id: id }).then(() => {}, () => {});
     }
 
+    // Контакт не приходит вместе с объявлением: база отдаёт его отдельно и только тем, кому разрешено
     const contactBox = h("div", { class: "contact-box" });
-    const masked = it.contact.length > 4 ? it.contact.slice(0, Math.ceil(it.contact.length / 2)) + " •••" : "•••";
-    const showBtn = h("button", { type: "button", class: "btn btn-primary btn-block btn-lg show-contact", onclick: () => {
-      contactBox.replaceChildren(contactActions(it.contact));
-    } }, icon("phone"), h("span", null, "Показать контакт", h("small", null, masked)));
+    const membersOnly = it.contact_visibility === "members";
+    const showBtn = h("button", { type: "button", class: "btn btn-primary btn-block btn-lg show-contact" },
+      icon("phone"), h("span", null, "Показать контакт",
+        h("small", null, membersOnly ? "Только для зарегистрированных" : "Телефон или мессенджер")));
+    showBtn.addEventListener("click", async () => {
+      if (membersOnly && !user()) {
+        contactBox.replaceChildren(h("div", { class: "contact-locked" },
+          icon("lock"), h("p", null, "Продавец показывает контакт только зарегистрированным пользователям."),
+          h("a", { class: "btn btn-primary btn-block", href: "#/login?next=" + encodeURIComponent("item/" + it.id) }, "Войти и посмотреть")));
+        return;
+      }
+      showBtn.disabled = true;
+      const { data: contact, error: cErr } = await db.rpc("get_contact", { p_listing: it.id });
+      showBtn.disabled = false;
+      if (cErr || !contact) { toast("Контакт недоступен" + (cErr ? ": " + cErr.message : ""), "error"); return; }
+      contactBox.replaceChildren(contactActions(String(contact)));
+    });
     contactBox.append(showBtn);
 
     const specs = [
@@ -615,7 +715,8 @@
         h("a", { class: "btn btn-primary", href: "#/edit/" + it.id }, icon("pencil"), "Изменить"),
         h("button", { type: "button", class: "btn btn-ghost danger-text", onclick: () => confirmDelete(it, () => { location.hash = "#/account"; }) },
           icon("trash"), "Удалить"))) : null;
-    const sellerName = it.seller_name || "Продавец";
+    const ratingSlot = h("div", { class: "seller-rating" });
+    const sellerLink = seller ? "#/u/" + seller.nickname : null;
 
     const layout = h("div", { class: "item-layout" },
       h("div", { class: "item-gallery" }, gallery(photos, c)),
@@ -633,9 +734,17 @@
           h("div", { class: "row-actions" },
             favButton(it.id, true),
             h("button", { type: "button", class: "btn btn-ghost", onclick: () => share(it) }, icon("share"), "Поделиться"))),
-        h("div", { class: "panel seller" },
-          h("div", { class: "avatar", style: "--c:" + c.color }, sellerName.trim().charAt(0).toUpperCase() || "П"),
-          h("div", null, h("b", null, sellerName), h("small", { class: "muted" }, "Частное лицо"))),
+        h("div", { class: "panel seller-card" },
+          h(sellerLink ? "a" : "div", { class: "seller", href: sellerLink },
+            avatarNode(seller),
+            h("div", { class: "seller-info" },
+              h("b", null, seller ? sellerTitle(seller) : (it.seller_name || "Продавец")),
+              seller ? h("small", { class: "muted" }, "@" + seller.nickname) : null,
+              badgeNode(seller)),
+            sellerLink ? icon("right", "seller-go") : null),
+          ratingSlot,
+          seller ? h("small", { class: "muted" }, "На сайте с " + new Date(seller.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" })) : null,
+          sellerLink ? h("a", { class: "btn btn-ghost btn-block", href: sellerLink }, seller.account_type === "business" ? "Все товары магазина" : "Все объявления продавца") : null),
         h("div", { class: "panel tip" }, icon("shield"),
           h("p", null, "Не переводите предоплату и не сообщайте коды из SMS. Проверяйте товар при встрече.")),
         h("button", { type: "button", class: "link report-link", onclick: () => openReport(it.id) }, icon("flag"), "Пожаловаться на объявление")),
@@ -655,7 +764,13 @@
       section("Похожие объявления", similar, h("a", { href: "#/catalog?cat=" + c.id, class: "link" }, "Все в категории ", icon("right"))));
     reveal(view);
 
-    const { data: sim, error: simErr } = await db.from("listings").select(LIST_FIELDS)
+    if (seller) {
+      loadRatings(seller.id).then((r) => {
+        if (!alive()) return;
+        ratingSlot.replaceChildren(starsNode(r.seller.avg, r.seller.count, "как продавец"));
+      });
+    }
+    const { data: sim, error: simErr } = await db.from("listings").select(LIST_SELECT)
       .eq("category", it.category).neq("id", it.id).order("created_at", { ascending: false }).limit(4);
     if (!alive()) return;
     if (simErr || !sim || !sim.length) { similar.closest(".section").remove(); return; }
@@ -706,11 +821,16 @@
         title: existing.title, category: existing.category, condition: existing.condition || "",
         price: existing.price === null ? "" : String(existing.price), currency: existing.currency,
         negotiable: existing.price === null, description: existing.description || "",
-        seller_name: existing.seller_name || "", contact: existing.contact, city: existing.city || ""
+        contact: existing.contact || "", city: existing.city || "",
+        contact_visibility: existing.contact_visibility || "all"
       };
     } else {
       const u0 = user();
-      init = { seller_name: meta.name || meta.full_name || "", contact: meta.phone || (u0 && u0.phone ? "+" + String(u0.phone).replace(/^\+/, "") : ""), city: meta.city || "", currency: "MDL" };
+      init = {
+        contact: meta.phone || (u0 && u0.phone ? "+" + String(u0.phone).replace(/^\+/, "") : ""),
+        city: (myProfile && myProfile.city) || meta.city || "", currency: "MDL",
+        contact_visibility: (myProfile && myProfile.contact_visibility) || "all"
+      };
       const draft = store.get("draft", {});
       for (const [k, v] of Object.entries(draft)) if (v !== "" && v !== null && v !== undefined) init[k] = v;
     }
@@ -755,7 +875,6 @@
     const syncPrice = () => { price.disabled = negotiable.checked; if (negotiable.checked) price.value = ""; };
     negotiable.addEventListener("change", syncPrice); syncPrice();
     const desc = h("textarea", { name: "description", maxlength: 2000, rows: 6, placeholder: "Состояние, комплектация, причина продажи, условия доставки", value: init.description || "", "aria-label": "Описание" });
-    const seller = h("input", { name: "seller_name", maxlength: 50, placeholder: "Как к вам обращаться", value: init.seller_name || "", "aria-label": "Имя" });
     const contact = h("input", { name: "contact", maxlength: 100, placeholder: "+373 69 123 456 или @username", value: init.contact || "", "aria-label": "Контакт" });
     const city = h("input", { name: "city", maxlength: 60, list: "cityList", placeholder: "Например: Кишинёв", value: init.city || "", "aria-label": "Город" });
     const hp = h("input", { name: "website", tabindex: "-1", autocomplete: "off" });
@@ -780,8 +899,9 @@
         h("label", { class: "check" }, negotiable, h("span", null, "Договорная цена"))),
       step(4, "Описание", desc),
       step(5, "Контакты",
-        field("Ваше имя", seller),
         field("Телефон или Telegram *", contact, "Покупатели увидят его после нажатия «Показать контакт»."),
+        field("Кто видит контакт", seg("contact_visibility", [["all", "Все посетители"], ["members", "Только вошедшие"]], init.contact_visibility || "all"),
+          "Контакт открывается кнопкой «Показать контакт». Почта аккаунта не показывается никому."),
         field("Город", city)),
       h("div", { class: "hp", "aria-hidden": "true" }, hp),
       h("div", { class: "submit-bar" }, errBox, progress,
@@ -798,7 +918,7 @@
         store.set("draft", {
           title: title.value, category: fd.get("category") || "", condition: fd.get("condition") || "",
           price: price.value, currency: fd.get("currency") || "MDL", negotiable: negotiable.checked,
-          description: desc.value, seller_name: seller.value, contact: contact.value, city: city.value
+          description: desc.value, contact: contact.value, city: city.value, contact_visibility: fd.get("contact_visibility") || "all"
         });
       });
     }
@@ -827,7 +947,8 @@
         condition: fd.get("condition") || null,
         currency: String(fd.get("currency") || "MDL"),
         description: desc.value.trim(),
-        seller_name: seller.value.trim() || null,
+        seller_name: sellerTitle(myProfile).slice(0, 50),
+        contact_visibility: fd.get("contact_visibility") === "members" ? "members" : "all",
         contact: contact.value.trim(),
         city: city.value.trim() || null,
         price: null
@@ -920,8 +1041,13 @@
     }
     const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
     view.append(loading);
-    const { data: it, error } = await db.from("listings").select("*").eq("id", id).maybeSingle();
+    const { data: it, error } = await db.from("listings").select(ITEM_SELECT).eq("id", id).maybeSingle();
     if (!alive()) return;
+    if (it && it.user_id === user().id) {
+      const { data: contact } = await db.rpc("get_contact", { p_listing: id });
+      if (!alive()) return;
+      it.contact = contact || "";
+    }
     loading.remove();
     if (error) view.append(errorState(error.message, () => router()));
     else if (!it) view.append(stateBox("🗑️", "Объявление не найдено", "Возможно, его уже удалили."));
@@ -931,7 +1057,7 @@
   }
 
   /* ----- Вход и регистрация ----- */
-  function safeNext(s) { return /^[a-z]+(\/\d+)?$/.test(s || "") ? s : "account"; }
+  function safeNext(s) { return /^([a-z]+(\/\d+)?|u\/[a-z0-9_.]{3,24})$/.test(s || "") ? s : "account"; }
   function authError(e) {
     const m = ((e && e.code) || "") + " " + ((e && e.message) || "");
     const l = m.toLowerCase();
@@ -970,8 +1096,11 @@
 
   async function pageLogin(alive, m, params) {
     const next = safeNext(params.get("next"));
-    if (user()) { location.replace("#/" + next); return; }
+    if (user()) { location.replace("#/" + (profileReady() ? next : "welcome?next=" + encodeURIComponent(next))); return; }
     let mode = params.get("mode") === "signup" ? "signup" : "login";
+    const rememberChk = h("input", { type: "checkbox", checked: remembered() });
+    const rememberRow = h("label", { class: "check remember" }, rememberChk,
+      h("span", null, "Запомнить меня на этом устройстве", h("small", { class: "muted" }, "Если выключить, выход произойдёт при закрытии браузера")));
     let method = "email";
 
     const heading = h("h1", null);
@@ -984,6 +1113,7 @@
     const divider = h("div", { class: "or", hidden: true }, h("span", null, "или"));
     async function oauth(provider, btn) {
       setErr("");
+      setRemember(rememberChk.checked);
       try { sessionStorage.setItem("authNext", next); } catch (e) {}
       btn.disabled = true;
       btn.classList.add("loading");
@@ -1034,6 +1164,7 @@
       const em = email.value.trim(), pw = pass.value;
       if (!/^\S+@\S+\.\S+$/.test(em)) { setErr("Введите почту, например name@mail.com."); email.focus(); return; }
       if (pw.length < 6) { setErr("Пароль должен быть не короче 6 символов."); pass.focus(); return; }
+      setRemember(rememberChk.checked);
       emailBtn.disabled = true;
       const label = emailBtn.textContent;
       emailBtn.textContent = "Подождите…";
@@ -1070,6 +1201,7 @@
       e.preventDefault();
       setErr("");
       if (phoneOff) { setErr("Вход по SMS ещё не подключён: нужен SMS-сервис в настройках Supabase."); return; }
+      setRemember(rememberChk.checked);
       if (!sentTo) {
         const p = normPhone(phone.value);
         if (!p) { setErr("Введите номер в формате 069 123 456 или +373 69 123 456."); phone.focus(); return; }
@@ -1096,11 +1228,12 @@
       done(data.session, "Вы вошли в аккаунт");
     });
 
-    function done(s, msg) {
+    async function done(s, msg) {
       session = s;
-      paintAuth();
+      await loadMyProfile();
+      if (!alive()) return;
       toast(msg, "success");
-      location.replace("#/" + next);
+      location.replace("#/" + (myProfile ? next : "welcome?next=" + encodeURIComponent(next)));
     }
 
     // Переключатель «Почта / Телефон»
@@ -1118,7 +1251,7 @@
       switchLink.textContent = mode === "signup" ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться";
       heading.textContent = mode === "signup" ? "Регистрация" : "Вход в кабинет";
       sub.textContent = mode === "signup"
-        ? "Аккаунт нужен, чтобы подавать и редактировать объявления."
+        ? "Следующим шагом выберете: частное лицо или компания (магазин, производитель)."
         : "Войдите, чтобы управлять своими объявлениями.";
       document.title = heading.textContent + " — " + C.SITE_NAME;
     }
@@ -1135,7 +1268,7 @@
           h("li", null, icon("check"), "Статистика просмотров"))),
       h("div", { class: "panel auth-card reveal" },
         h("div", { class: "auth-form" }, heading, sub),
-        socialBox, divider, methodTabs, err, emailForm, phoneForm,
+        socialBox, divider, methodTabs, err, emailForm, phoneForm, rememberRow,
         h("p", { class: "muted small legal" }, "Входя на сайт, вы соглашаетесь с ",
           h("a", { href: "#/rules" }, "правилами"), " и ", h("a", { href: "#/privacy" }, "политикой конфиденциальности"), "."))));
     reveal(view);
@@ -1181,13 +1314,15 @@
       h("div", { class: "page-head" }, h("h1", null, "Политика конфиденциальности")),
       h("div", { class: "rules" },
         block("user", "Какие данные мы храним", [
-          "Почту или номер телефона, через которые вы вошли, и имя из профиля.",
+          "Почту или номер телефона, через которые вы вошли.",
+          "Публичный профиль: ник, имя или название компании, тип аккаунта, город, описание и фото профиля.",
           "Если вы вошли через Google, Facebook или другой сервис, — имя и почту, которые он передал.",
           "Ваши объявления: текст, фото, цену, город и контакт для покупателей.",
-          "Количество просмотров объявлений и жалобы посетителей."
+          "Отзывы и оценки, количество просмотров объявлений и жалобы посетителей."
         ]),
         block("eye", "Кто видит данные", [
-          "Объявления, их фото и указанный в них контакт видны всем посетителям сайта.",
+          "Объявления, их фото, публичный профиль и отзывы видны всем посетителям сайта.",
+          "Контакт в объявлении видят все или только вошедшие пользователи — как выберет продавец.",
           "Почту и телефон, через которые вы вошли, другие посетители не видят.",
           "Данные хранятся в сервисе Supabase. Мы не продаём и не передаём их третьим лицам."
         ]),
@@ -1197,7 +1332,8 @@
         ]),
         block("trash", "Как удалить свои данные", [
           "Объявление можно удалить в личном кабинете кнопкой «Удалить».",
-          "Аккаунт со всеми объявлениями и фото удаляется в личном кабинете: раздел «Удаление аккаунта».",
+          "Аккаунт со всеми объявлениями, фото и отзывами удаляется в личном кабинете: «Вход и безопасность» → «Удаление аккаунта».",
+          "Данные входа можно стереть с устройства там же: «Удалить данные входа с этого устройства».",
           C.ADMIN_CONTACT ? "По другим вопросам пишите администратору: " + C.ADMIN_CONTACT
             : "По другим вопросам обращайтесь к администратору сайта."
         ])));
@@ -1258,6 +1394,24 @@
     return row;
   }
 
+  /* ----- Удаление аккаунта и данных входа ----- */
+  function clearLoginData() {
+    for (const st of [localStorage, sessionStorage]) {
+      try {
+        Object.keys(st).filter((k) => k.startsWith("sb-")).forEach((k) => st.removeItem(k));
+        st.removeItem("authNext");
+      } catch (e) {}
+    }
+  }
+  // Перенести текущую сессию между «помнить» и «до закрытия браузера»
+  function moveSession(toLocal) {
+    try {
+      const from = toLocal ? sessionStorage : localStorage, to = toLocal ? localStorage : sessionStorage;
+      Object.keys(from).filter((k) => k.startsWith("sb-")).forEach((k) => { to.setItem(k, from.getItem(k)); from.removeItem(k); });
+    } catch (e) {}
+    setRemember(toLocal);
+  }
+
   function confirmDeleteAccount() {
     const word = "УДАЛИТЬ";
     const input = h("input", { placeholder: word, autocomplete: "off", "aria-label": "Подтверждение" });
@@ -1268,13 +1422,15 @@
       if (!u) return;
       btn.disabled = true; btn.textContent = "Удаляем…";
       try {
-        const { data: mine } = await db.from("listings").select("photos").eq("user_id", u.id);
-        const paths = (mine || []).flatMap((r) => r.photos || []);
+        // Все файлы пользователя лежат в его папке: фото объявлений и аватар
+        const { data: files } = await db.storage.from("photos").list(u.id, { limit: 1000 });
+        const paths = (files || []).map((f) => u.id + "/" + f.name);
         if (paths.length) await db.storage.from("photos").remove(paths);
         const { error } = await db.rpc("delete_my_account");
         if (error) throw new Error(error.message);
         try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
-        session = null; paintAuth();
+        clearLoginData();
+        session = null; myProfile = null; paintAuth();
         closeModal();
         toast("Аккаунт удалён", "success");
         location.hash = "#/";
@@ -1286,41 +1442,458 @@
     openModal(h("div", { class: "modal" },
       h("div", { class: "modal-head" }, h("h3", null, "Удалить аккаунт?"),
         h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
-      h("p", { class: "muted" }, "Будут удалены аккаунт, все ваши объявления и фото. Чтобы подтвердить, введите слово ", h("b", null, word), "."),
+      h("p", { class: "muted" }, "Будут удалены аккаунт, профиль, все объявления, фото и ваши отзывы. Чтобы подтвердить, введите слово ", h("b", null, word), "."),
       input,
       h("div", { class: "modal-actions" }, h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn)));
   }
 
-  async function pageAccount(alive) {
+  /* ----- Профиль: общая форма для регистрации и кабинета ----- */
+  function nickFrom(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 24); }
+  function safeAvatarUrl(meta) {
+    const v = [meta.avatar_url, meta.picture].find((x) => typeof x === "string" && /^https:\/\//.test(x));
+    return v && v.length <= 500 && /^https:\/\/[A-Za-z0-9._~:\/?#@!$&=+%-]+$/.test(v) ? v : null;
+  }
+
+  function profileForm(opts) {
+    const p = opts.profile || null;
+    const u = user();
+    const meta = (u && u.user_metadata) || {};
+    let type = p ? p.account_type : "";
+
+    const typeCards = h("div", { class: "type-pick" }, [
+      ["private", "user", "Частное лицо", "Продаю свои вещи"],
+      ["business", "building", "Юридическое лицо", "Магазин, компания, производство"]
+    ].map(([v, ic, t, d]) => h("label", { class: "type-opt" },
+      h("input", { type: "radio", name: "account_type", value: v, checked: type === v }),
+      h("span", null, h("span", { class: "type-ic" }, icon(ic)), h("b", null, t), h("small", null, d)))));
+
+    const company = h("input", { name: "company_name", maxlength: 100, value: (p && p.company_name) || "", placeholder: "Например: ТехноМаркет", "aria-label": "Название" });
+    const bizBox = h("div", { class: "stack biz-box" },
+      field("Вид деятельности", seg("business_kind", [["shop", "Магазин"], ["company", "Компания"], ["manufacturer", "Производитель"]], (p && p.business_kind) || "shop")),
+      field("Название компании или магазина *", company, "Будет показано на карточках товаров."));
+
+    const startNick = p ? p.nickname : nickFrom(meta.user_name || meta.preferred_username || (u && u.email ? u.email.split("@")[0] : ""));
+    const nick = h("input", { name: "nickname", maxlength: 24, value: startNick, autocapitalize: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Ник" });
+    const nickStatus = h("small", { class: "nick-status" });
+    const nickField = field("Ник *", h("div", { class: "nick-wrap" }, h("span", null, "@"), nick),
+      "Адрес вашей страницы. Латиница, цифры, точка и _, от 3 до 24 символов.");
+    nickField.append(nickStatus);
+    let nickTimer = null;
+    nick.addEventListener("input", () => {
+      const v = nickFrom(nick.value);
+      if (v !== nick.value) nick.value = v;
+      clearTimeout(nickTimer);
+      nickStatus.textContent = ""; nickStatus.className = "nick-status";
+      if (v.length < 3 || (p && v === p.nickname)) return;
+      nickTimer = setTimeout(async () => {
+        const { data } = await db.from("profiles").select("id").eq("nickname", v).maybeSingle();
+        if (nick.value !== v) return;
+        const taken = !!data && (!u || data.id !== u.id);
+        nickStatus.textContent = taken ? "Этот ник уже занят" : "Ник свободен";
+        nickStatus.classList.add(taken ? "bad" : "ok");
+      }, 400);
+    });
+
+    const dname = h("input", { name: "display_name", maxlength: 60, value: (p && p.display_name) || meta.name || meta.full_name || "", placeholder: "Например: Иван", "aria-label": "Имя" });
+    const dnameField = field("Ваше имя *", dname);
+    const city = h("input", { name: "city", maxlength: 60, list: "cityList", value: (p && p.city) || meta.city || "", placeholder: "Например: Кишинёв", "aria-label": "Город" });
+    const bio = h("textarea", { name: "bio", maxlength: 1000, rows: 4, value: (p && p.bio) || "", placeholder: "Пара слов о себе или о магазине: что продаёте, доставка, график работы", "aria-label": "Описание" });
+    const err = h("div", { class: "form-error", role: "alert" });
+    const btn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, opts.submitLabel || "Сохранить");
+
+    function paint() {
+      bizBox.hidden = type !== "business";
+      dnameField.firstChild.textContent = type === "business" ? "Контактное лицо" : "Ваше имя *";
+      dname.placeholder = type === "business" ? "Необязательно" : "Например: Иван";
+    }
+    typeCards.addEventListener("change", () => {
+      const r = typeCards.querySelector("input:checked");
+      type = r ? r.value : "";
+      paint();
+    });
+    paint();
+
+    const form = h("form", { class: "stack profile-form", novalidate: true },
+      field("Тип аккаунта *", typeCards), bizBox, nickField, dnameField, field("Город", city),
+      field("О себе / о магазине", bio, "Видно на вашей странице."), err, btn);
+    bio.after(counter(bio, 1000));
+
+    const fail = (msg, el) => {
+      err.textContent = msg;
+      err.classList.remove("shake"); void err.offsetWidth; err.classList.add("shake");
+      if (el && el.focus) el.focus();
+    };
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      if (!user()) return fail("Сначала войдите в аккаунт.");
+      const fd = new FormData(form);
+      const t = fd.get("account_type");
+      if (t !== "private" && t !== "business") return fail("Выберите тип аккаунта: частное лицо или юридическое лицо.");
+      const nk = nickFrom(nick.value);
+      if (!/^[a-z0-9_.]{3,24}$/.test(nk)) return fail("Ник: от 3 до 24 символов, латиница, цифры, точка и _.", nick);
+      const data = {
+        nickname: nk,
+        display_name: dname.value.trim() || null,
+        city: city.value.trim() || null,
+        bio: bio.value.trim(),
+        account_type: t,
+        business_kind: t === "business" ? String(fd.get("business_kind") || "shop") : null,
+        company_name: t === "business" ? company.value.trim() : null
+      };
+      if (t === "business" && data.company_name.length < 2) return fail("Укажите название компании или магазина.", company);
+      if (t === "private" && !data.display_name) return fail("Укажите, как к вам обращаться.", dname);
+      btn.disabled = true;
+      let res;
+      if (p) {
+        res = await db.from("profiles").update(data).eq("id", user().id).select(PROFILE_FIELDS).single();
+      } else {
+        const av = safeAvatarUrl(meta);
+        if (av) data.avatar = av;
+        res = await db.from("profiles").insert(data).select(PROFILE_FIELDS).single();
+      }
+      btn.disabled = false;
+      if (res.error) {
+        const dup = res.error.code === "23505" || /duplicate|unique/i.test(res.error.message || "");
+        return fail(dup ? "Этот ник уже занят, выберите другой." : "Не удалось сохранить: " + res.error.message, dup ? nick : null);
+      }
+      myProfile = res.data;
+      paintAuth();
+      if (opts.onSaved) opts.onSaved(myProfile);
+    });
+    return form;
+  }
+
+  /* ----- Завершение регистрации ----- */
+  function pageWelcome(alive, m, params) {
+    const next = safeNext(params.get("next"));
+    if (!user()) { location.replace("#/login?next=" + encodeURIComponent(next)); return; }
+    if (profileReady()) { location.replace("#/" + next); return; }
+    document.title = "Завершение регистрации — " + C.SITE_NAME;
+    view.append(h("div", { class: "welcome" },
+      h("div", { class: "welcome-head reveal" },
+        h("div", { class: "welcome-ic" }, "👋"),
+        h("h1", null, "Почти готово!"),
+        h("p", { class: "muted" }, "Выберите тип аккаунта и заполните профиль. Его увидят покупатели на ваших объявлениях.")),
+      h("div", { class: "panel reveal" }, profileForm({
+        submitLabel: "Создать профиль",
+        onSaved: () => { toast("Профиль создан", "success"); location.replace("#/" + next); }
+      }))));
+    reveal(view);
+  }
+
+  /* ----- Отзывы ----- */
+  const ROLE_LABEL = { seller: "о продавце", buyer: "о покупателе" };
+  function starInput(value, onChange) {
+    let v = value || 0;
+    const wrap = h("div", { class: "star-input", role: "radiogroup", "aria-label": "Оценка" });
+    const paint = () => Array.from(wrap.children).forEach((b, i) => b.classList.toggle("on", i < v));
+    for (let i = 1; i <= 5; i++) {
+      wrap.append(h("button", { type: "button", "aria-label": i + " из 5", onclick: () => { v = i; paint(); onChange(i); } }, "★"));
+    }
+    paint();
+    return wrap;
+  }
+  function openReviewForm(target, existing, onDone) {
+    let rating = existing ? existing.rating : 0;
+    let role = existing ? existing.role : "seller";
+    const text = h("textarea", { rows: 4, maxlength: 1000, value: existing ? existing.text : "", placeholder: "Как прошла сделка? Совпал ли товар с описанием, вежливость, скорость ответа", "aria-label": "Отзыв" });
+    const roleSeg = seg("role", [["seller", "Я покупал(а) у него"], ["buyer", "Он(а) покупал(а) у меня"]], role);
+    roleSeg.addEventListener("change", (e) => { role = e.target.value; });
+    if (existing) Array.from(roleSeg.querySelectorAll("input")).forEach((i) => { i.disabled = true; });
+    const btn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, existing ? "Сохранить отзыв" : "Опубликовать отзыв");
+    const form = h("form", { class: "modal" },
+      h("div", { class: "modal-head" }, h("h3", null, existing ? "Изменить отзыв" : "Отзыв о " + sellerTitle(target)),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
+      field("Кем был этот пользователь в сделке", roleSeg),
+      field("Оценка", starInput(rating, (n) => { rating = n; })),
+      text, btn);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!rating) { toast("Поставьте оценку от 1 до 5", "error"); return; }
+      const u = user();
+      if (!u) return;
+      btn.disabled = true;
+      const body = { rating, text: text.value.trim() };
+      let res;
+      if (existing) {
+        res = await db.from("reviews").update(body).eq("id", existing.id).select("id");
+      } else {
+        res = await db.from("reviews").insert(Object.assign({ target_id: target.id, role }, body)).select("id");
+        if (res.error && res.error.code === "23505") {
+          res = await db.from("reviews").update(body).eq("author_id", u.id).eq("target_id", target.id).eq("role", role).select("id");
+        }
+      }
+      btn.disabled = false;
+      if (res.error) { toast("Не удалось сохранить: " + res.error.message, "error"); return; }
+      closeModal();
+      toast("Спасибо за отзыв!", "success");
+      if (onDone) onDone();
+    });
+    openModal(form);
+  }
+  function reviewNode(r, onChanged, target) {
+    const a = r.author || null;
+    const mine = !!user() && r.author_id === user().id;
+    return h("article", { class: "review reveal" },
+      h("div", { class: "review-head" },
+        a ? h("a", { href: "#/u/" + a.nickname, class: "review-author" }, avatarNode(a, "avatar-sm"),
+          h("span", null, h("b", null, sellerTitle(a)), h("small", { class: "muted" }, relDate(r.created_at))))
+          : h("span", { class: "review-author" }, h("b", null, "Пользователь удалён")),
+        h("span", { class: "review-role" }, ROLE_LABEL[r.role] || "")),
+      starsNode(r.rating, 0),
+      r.text ? h("p", { class: "review-text" }, r.text) : null,
+      mine ? h("div", { class: "review-actions" },
+        h("button", { type: "button", class: "link", onclick: () => openReviewForm(target, r, onChanged) }, icon("pencil"), "Изменить"),
+        h("button", { type: "button", class: "link danger-text", onclick: async () => {
+          const { error } = await db.from("reviews").delete().eq("id", r.id);
+          if (error) { toast("Не удалось удалить: " + error.message, "error"); return; }
+          toast("Отзыв удалён"); onChanged();
+        } }, icon("trash"), "Удалить")) : null);
+  }
+
+  /* ----- Публичная страница продавца ----- */
+  async function pageUser(alive, m) {
+    const nick = m[1].toLowerCase();
+    const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
+    view.append(loading);
+    const { data: p, error } = await db.from("profiles").select(PROFILE_FIELDS).eq("nickname", nick).maybeSingle();
+    if (!alive()) return;
+    loading.remove();
+    if (error) { view.append(errorState(error.message, () => router())); return; }
+    if (!p) {
+      view.append(stateBox("🔎", "Пользователь не найден", "Возможно, он сменил ник или удалил аккаунт.",
+        h("a", { class: "btn btn-primary", href: "#/catalog" }, "Перейти в каталог")));
+      reveal(view); return;
+    }
+    document.title = sellerTitle(p) + " — " + C.SITE_NAME;
+    const isMe = !!user() && user().id === p.id;
+    const isBiz = p.account_type === "business";
+
+    const ratingBox = h("div", { class: "profile-ratings" }, h("div", { class: "sk sk-line w60" }));
+    const goods = h("div", { class: "grid" }, skeletons(4));
+    const reviewsList = h("div", { class: "reviews" });
+    let reviewFilter = "";
+    let allReviews = [];
+    const goodsTab = h("button", { type: "button", class: "ptab on" }, isBiz ? "Товары" : "Объявления");
+    const revTab = h("button", { type: "button", class: "ptab" }, "Отзывы");
+    const goodsPanel = h("div", null, goods);
+    const revFilter = seg("rf", [["", "Все"], ["seller", "О продавце"], ["buyer", "О покупателе"]], "");
+    revFilter.addEventListener("change", (e) => { reviewFilter = e.target.value; paintReviews(); });
+    const reviewBtn = isMe ? null : h("button", { type: "button", class: "btn btn-primary" }, icon("star"), "Оставить отзыв");
+    const revPanel = h("div", { hidden: true },
+      h("div", { class: "rev-toolbar" }, revFilter, reviewBtn), reviewsList);
+    goodsTab.addEventListener("click", () => { goodsTab.classList.add("on"); revTab.classList.remove("on"); goodsPanel.hidden = false; revPanel.hidden = true; });
+    revTab.addEventListener("click", () => { revTab.classList.add("on"); goodsTab.classList.remove("on"); goodsPanel.hidden = true; revPanel.hidden = false; });
+
+    function paintReviews() {
+      const list = allReviews.filter((r) => !reviewFilter || r.role === reviewFilter);
+      reviewsList.replaceChildren(...(list.length ? list.map((r) => reviewNode(r, loadReviews, p))
+        : [stateBox("💬", "Отзывов пока нет", isMe ? "Отзывы появятся, когда покупатели и продавцы оценят сделки с вами." : "Станьте первым, кто оставит отзыв.")]));
+      reveal(reviewsList);
+    }
+    async function loadReviews() {
+      const [rr, ratings] = await Promise.all([
+        db.from("reviews").select("id,created_at,role,rating,text,author_id,author:profiles!reviews_author_id_fkey(nickname,avatar," + SELLER_COLS + ")")
+          .eq("target_id", p.id).order("created_at", { ascending: false }).limit(200),
+        loadRatings(p.id)
+      ]);
+      if (!alive()) return;
+      allReviews = rr.data || [];
+      revTab.textContent = "Отзывы (" + allReviews.length + ")";
+      ratingBox.replaceChildren(
+        h("div", null, h("small", { class: "muted" }, "Как продавец"), starsNode(ratings.seller.avg, ratings.seller.count)),
+        h("div", null, h("small", { class: "muted" }, "Как покупатель"), starsNode(ratings.buyer.avg, ratings.buyer.count)));
+      paintReviews();
+    }
+    if (reviewBtn) reviewBtn.addEventListener("click", () => {
+      if (!user()) { location.hash = "#/login?next=" + encodeURIComponent("u/" + p.nickname); return; }
+      if (!profileReady()) { location.hash = "#/welcome?next=" + encodeURIComponent("u/" + p.nickname); return; }
+      const existing = allReviews.find((r) => r.author_id === user().id && r.role === "seller");
+      openReviewForm(p, existing || null, loadReviews);
+    });
+
+    const since = new Date(p.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, sellerTitle(p))),
+      h("section", { class: "profile-hero reveal" + (isBiz ? " biz" : "") },
+        h("div", { class: "profile-cover" }),
+        h("div", { class: "profile-main" },
+          avatarNode(p, "avatar-xl"),
+          h("div", { class: "profile-who" },
+            h("h1", null, sellerTitle(p)),
+            h("div", { class: "profile-sub" }, h("span", { class: "muted" }, "@" + p.nickname), badgeNode(p)),
+            h("div", { class: "profile-meta" },
+              p.city ? h("span", null, icon("pin"), p.city) : null,
+              h("span", null, icon("clock"), "На сайте с " + since),
+              isBiz && p.display_name ? h("span", null, icon("user"), "Контактное лицо: " + p.display_name) : null)),
+          h("div", { class: "profile-actions" },
+            isMe ? h("a", { class: "btn btn-ghost", href: "#/account?tab=profile" }, icon("pencil"), "Редактировать") : null,
+            h("button", { type: "button", class: "btn btn-ghost", onclick: () => share({ title: sellerTitle(p), text: sellerTitle(p) + " на " + C.SITE_NAME }) }, icon("share"), "Поделиться"))),
+        ratingBox),
+      p.bio ? h("section", { class: "panel profile-bio reveal" }, h("h2", null, isBiz ? "О компании" : "О себе"), h("p", { class: "desc" }, p.bio)) : null,
+      h("div", { class: "ptabs" }, goodsTab, revTab),
+      goodsPanel, revPanel);
+    reveal(view);
+
+    const [listRes] = await Promise.all([
+      db.from("listings").select(LIST_SELECT).eq("user_id", p.id).order("created_at", { ascending: false }).limit(60),
+      loadReviews()
+    ]);
+    if (!alive()) return;
+    const items = (listRes && listRes.data) || [];
+    goodsTab.textContent = (isBiz ? "Товары" : "Объявления") + " (" + items.length + ")";
+    goods.replaceChildren(...(items.length ? items.map(card)
+      : [stateBox("📭", "Пока нет объявлений", isMe ? "Разместите первое объявление." : "Загляните позже.",
+          isMe ? h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление") : null)]));
+    reveal(goods);
+  }
+
+  /* ----- Личный кабинет ----- */
+  async function pageAccount(alive, m, params) {
     if (!user()) { location.replace("#/login?next=account"); return; }
     const u = user();
     const meta = u.user_metadata || {};
+    const p = myProfile;
     document.title = "Личный кабинет — " + C.SITE_NAME;
-    const displayName = userName(u);
+    const tabs = { listings: "Объявления", profile: "Профиль", security: "Вход и безопасность" };
+    let tab = tabs[params.get("tab")] ? params.get("tab") : "listings";
+    const rerender = (t) => { history.replaceState(null, "", location.pathname + "#/account?tab=" + t); router(); };
 
-    const statCount = h("b", null, "…"), statViews = h("b", null, "…");
-    const list = h("div", { class: "my-list" }, Array.from({ length: 3 }, () => h("div", { class: "my-row" },
-      h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
-
-    // Профиль
-    const pName = h("input", { maxlength: 50, value: meta.name || meta.full_name || "", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
-    const pPhone = h("input", { maxlength: 100, value: meta.phone || "", placeholder: "+373 69 123 456 или @username", "aria-label": "Контакт" });
-    const pCity = h("input", { maxlength: 60, list: "cityList", value: meta.city || "", placeholder: "Например: Кишинёв", "aria-label": "Город" });
-    const pBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Сохранить профиль");
-    const profileForm = h("form", { class: "stack" },
-      field("Имя", pName), field("Телефон или Telegram", pPhone, "Будет подставляться в новые объявления."), field("Город", pCity), pBtn);
-    profileForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      pBtn.disabled = true;
-      const { error } = await db.auth.updateUser({ data: { name: pName.value.trim(), phone: pPhone.value.trim(), city: pCity.value.trim() } });
-      pBtn.disabled = false;
-      if (error) { toast("Не удалось сохранить: " + error.message, "error"); return; }
-      nameEl.textContent = pName.value.trim() || userName(u);
-      if (!avatar.querySelector("img")) avatar.textContent = nameEl.textContent.charAt(0).toUpperCase();
-      toast("Профиль сохранён", "success");
+    // Шапка с аватаром
+    const avatarWrap = h("div", { class: "avatar-edit" }, avatarNode(p, "avatar-lg"));
+    const avInput = h("input", { type: "file", accept: "image/*", hidden: true });
+    const avBtn = h("button", { type: "button", class: "avatar-btn", "aria-label": "Сменить фото профиля", onclick: () => avInput.click() }, icon("camera"));
+    avatarWrap.append(avBtn, avInput);
+    avInput.addEventListener("change", async () => {
+      const file = avInput.files && avInput.files[0];
+      avInput.value = "";
+      if (!file) return;
+      avBtn.disabled = true; avatarWrap.classList.add("loading");
+      try {
+        const blob = await compressImage(file, 400, 0.85);
+        const path = u.id + "/avatar-" + uid() + (blob.type === "image/webp" ? ".webp" : ".jpg");
+        const up = await db.storage.from("photos").upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
+        if (up.error) throw new Error(up.error.message);
+        const old = myProfile.avatar;
+        const { data, error } = await db.from("profiles").update({ avatar: path }).eq("id", u.id).select(PROFILE_FIELDS).single();
+        if (error) { db.storage.from("photos").remove([path]).then(() => {}, () => {}); throw new Error(error.message); }
+        myProfile = data;
+        if (old && !/^https:/.test(old)) db.storage.from("photos").remove([old]).then(() => {}, () => {});
+        avatarWrap.firstChild.replaceWith(avatarNode(myProfile, "avatar-lg"));
+        toast("Фото профиля обновлено", "success");
+      } catch (e) { toast("Не удалось загрузить фото: " + e.message, "error"); }
+      avBtn.disabled = false; avatarWrap.classList.remove("loading");
     });
 
-    // Пароль
+    const statCount = h("b", null, "…"), statViews = h("b", null, "…"), statRating = h("b", null, "…");
+    const head = h("section", { class: "acc-head reveal" },
+      avatarWrap,
+      h("div", { class: "acc-who" },
+        h("h1", null, sellerTitle(p)),
+        h("div", { class: "profile-sub" }, h("span", { class: "muted" }, "@" + p.nickname), badgeNode(p)),
+        h("a", { class: "link", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница глазами покупателей")),
+      h("div", { class: "acc-stats" },
+        h("div", null, statCount, h("small", null, "объявлений")),
+        h("div", null, statViews, h("small", null, "просмотров")),
+        h("a", { href: "#/u/" + p.nickname }, statRating, h("small", null, "рейтинг"))));
+
+    const tabBar = h("div", { class: "ptabs" }, Object.entries(tabs).map(([k, label]) =>
+      h("button", { type: "button", class: "ptab" + (k === tab ? " on" : ""), onclick: () => { if (k !== tab) rerender(k); } }, label)));
+
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
+      head, tabBar);
+
+    loadRatings(u.id).then((r) => {
+      if (!alive()) return;
+      statRating.textContent = r.seller.count ? r.seller.avg.toFixed(1) + " ★" : "—";
+    });
+
+    /* --- Вкладка «Объявления» --- */
+    if (tab === "listings") {
+      const list = h("div", { class: "my-list" }, Array.from({ length: 3 }, () => h("div", { class: "my-row" },
+        h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
+      view.append(h("section", { class: "acc-section" },
+        h("div", { class: "section-head" }, h("h2", null, "Мои объявления"),
+          h("a", { class: "btn btn-primary btn-sm", href: "#/new" }, icon("plus"), "Подать")),
+        list));
+      reveal(view);
+      const { data, error } = await db.from("listings").select(LIST_FIELDS)
+        .eq("user_id", u.id).order("created_at", { ascending: false });
+      if (!alive()) return;
+      if (error) { list.replaceChildren(errorState(error.message, () => router())); return; }
+      let rows = data || [];
+      const paintStats = () => {
+        statCount.textContent = String(rows.length);
+        statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
+      };
+      const emptyBox = () => stateBox("📭", "У вас пока нет объявлений", "Разместите первое — это займёт минуту.",
+        h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление"));
+      const onDeleted = (it) => {
+        rows = rows.filter((r) => r.id !== it.id);
+        paintStats();
+        if (!rows.length) { list.replaceChildren(emptyBox()); reveal(list); }
+      };
+      paintStats();
+      list.replaceChildren(...(rows.length ? rows.map((r) => myRow(r, onDeleted)) : [emptyBox()]));
+      reveal(list);
+      return;
+    }
+
+    // Для остальных вкладок счётчики грузим отдельно
+    db.from("listings").select("views").eq("user_id", u.id).then(({ data }) => {
+      if (!alive()) return;
+      const rows = data || [];
+      statCount.textContent = String(rows.length);
+      statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
+    });
+
+    /* --- Вкладка «Профиль» --- */
+    if (tab === "profile") {
+      const contactIn = h("input", { maxlength: 100, value: meta.phone || "", placeholder: "+373 69 123 456 или @username", "aria-label": "Контакт" });
+      const visSeg = seg("vis", [["all", "Все посетители"], ["members", "Только вошедшие"]], p.contact_visibility || "all");
+      const applyAll = h("input", { type: "checkbox" });
+      const privBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Сохранить");
+      const privForm = h("form", { class: "stack" },
+        field("Телефон или Telegram по умолчанию", contactIn, "Подставляется в новые объявления. Нигде не показывается сам по себе."),
+        field("Кто видит контакт в объявлениях", visSeg),
+        h("label", { class: "check" }, applyAll, h("span", null, "Применить ко всем моим объявлениям")),
+        h("p", { class: "muted small note" }, icon("lock"), "Почта и номер, через которые вы входите на сайт, другим пользователям не видны."),
+        privBtn);
+      privForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const vis = new FormData(privForm).get("vis") === "members" ? "members" : "all";
+        privBtn.disabled = true;
+        const r1 = await db.auth.updateUser({ data: { phone: contactIn.value.trim() } });
+        const r2 = await db.from("profiles").update({ contact_visibility: vis }).eq("id", u.id).select(PROFILE_FIELDS).single();
+        let r3 = { error: null };
+        if (applyAll.checked) r3 = await db.from("listings").update({ contact_visibility: vis }).eq("user_id", u.id).select("id");
+        privBtn.disabled = false;
+        const er = r1.error || r2.error || r3.error;
+        if (er) { toast("Не удалось сохранить: " + er.message, "error"); return; }
+        myProfile = r2.data;
+        toast("Настройки сохранены", "success");
+      });
+      view.append(h("div", { class: "acc-grid" },
+        h("section", { class: "panel reveal" }, h("h2", null, icon("user"), "Профиль"),
+          profileForm({ profile: p, submitLabel: "Сохранить профиль", onSaved: () => { toast("Профиль сохранён", "success"); rerender("profile"); } })),
+        h("section", { class: "panel reveal" }, h("h2", null, icon("lock"), "Контакты и приватность"), privForm)));
+      reveal(view);
+      return;
+    }
+
+    /* --- Вкладка «Вход и безопасность» --- */
+    const provider = (u.app_metadata && u.app_metadata.provider) || "email";
+    const PROV = { email: "почта и пароль", phone: "номер телефона", google: "Google", facebook: "Facebook" };
+    const provName = PROV[provider] || provider.replace(/^custom:/, "");
+
+    const remember = h("input", { type: "checkbox", checked: remembered() });
+    remember.addEventListener("change", () => {
+      moveSession(remember.checked);
+      toast(remember.checked ? "Вы останетесь в аккаунте на этом устройстве" : "Выход произойдёт при закрытии браузера");
+    });
+
     const np1 = h("input", { type: "password", autocomplete: "new-password", placeholder: "Новый пароль", "aria-label": "Новый пароль" });
     const np2 = h("input", { type: "password", autocomplete: "new-password", placeholder: "Повторите пароль", "aria-label": "Повторите пароль" });
     const passBtn = h("button", { type: "submit", class: "btn btn-ghost btn-block" }, "Сменить пароль");
@@ -1337,57 +1910,44 @@
       toast("Пароль изменён", "success");
     });
 
-    const nameEl = h("h1", null, displayName);
-    const pic = typeof meta.avatar_url === "string" && /^https:\/\//.test(meta.avatar_url) ? meta.avatar_url : (typeof meta.picture === "string" && /^https:\/\//.test(meta.picture) ? meta.picture : "");
-    const avatar = h("div", { class: "avatar avatar-lg", style: "--c:#0fa36b" }, pic ? h("img", { src: pic, alt: "", referrerpolicy: "no-referrer" }) : displayName.charAt(0).toUpperCase());
-    const provider = (u.app_metadata && u.app_metadata.provider) || "email";
-    const PROV = { email: "почта и пароль", phone: "номер телефона", google: "Google", facebook: "Facebook", apple: "Apple", azure: "Microsoft", twitter: "X", linkedin_oidc: "LinkedIn", github: "GitHub", discord: "Discord" };
-    const provName = PROV[provider] || provider.replace(/^custom:/, "");
-    const since = new Date(u.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const outAll = h("button", { type: "button", class: "btn btn-ghost btn-block" }, icon("devices"), "Выйти на всех устройствах");
+    outAll.addEventListener("click", async () => {
+      outAll.disabled = true;
+      try { await db.auth.signOut({ scope: "global" }); } catch (e) {}
+      clearLoginData();
+      session = null; myProfile = null; paintAuth();
+      toast("Вы вышли на всех устройствах", "success");
+      location.hash = "#/";
+    });
+    const forget = h("button", { type: "button", class: "btn btn-ghost btn-block" }, icon("trash"), "Удалить данные входа с этого устройства");
+    forget.addEventListener("click", async () => {
+      try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
+      clearLoginData();
+      try { localStorage.removeItem(REMEMBER_KEY); } catch (e) {}
+      session = null; myProfile = null; paintAuth();
+      toast("Данные входа удалены с этого устройства", "success");
+      location.hash = "#/";
+    });
 
-    view.append(
-      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
-      h("section", { class: "acc-head reveal" },
-        avatar,
-        h("div", { class: "acc-who" }, nameEl, displayName !== userIdent(u) ? h("span", { class: "muted" }, userIdent(u)) : null, h("small", { class: "muted" }, "Вход: " + provName + " · на сайте с " + since)),
-        h("div", { class: "acc-stats" },
-          h("div", null, statCount, h("small", null, "объявлений")),
-          h("div", null, statViews, h("small", null, "просмотров")),
-          h("a", { href: "#/favorites" }, h("b", null, String(favs.size)), h("small", null, "в избранном")))),
-      h("div", { class: "acc-layout" },
-        h("section", { class: "acc-main" },
-          h("div", { class: "section-head" }, h("h2", null, "Мои объявления"),
-            h("a", { class: "btn btn-primary btn-sm", href: "#/new" }, icon("plus"), "Подать")),
-          list),
-        h("aside", { class: "acc-side" },
-          h("section", { class: "panel reveal" }, h("h2", null, icon("user"), "Профиль"), profileForm),
-          h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Безопасность"),
-            h("p", { class: "muted small" }, provider === "email" ? "Смена пароля для входа по почте." : "Можно задать пароль, чтобы входить и по почте."), passForm),
-          h("section", { class: "panel reveal danger-zone" }, h("h2", null, icon("trash"), "Удаление аккаунта"),
-            h("p", { class: "muted small" }, "Удалятся аккаунт, все ваши объявления и их фото. Это нельзя отменить."),
-            h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: confirmDeleteAccount }, "Удалить аккаунт")),
-          h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: logout }, icon("logout"), "Выйти из аккаунта"))));
+    view.append(h("div", { class: "acc-grid" },
+      h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Вход"),
+        h("dl", { class: "specs" },
+          h("dt", null, "Способ входа"), h("dd", null, provName),
+          h("dt", null, provider === "phone" ? "Телефон" : "Почта"), h("dd", null, userIdent(u))),
+        h("label", { class: "check remember" }, remember,
+          h("span", null, "Запомнить меня на этом устройстве", h("small", { class: "muted" }, "Если выключить, выход произойдёт при закрытии браузера"))),
+        h("h3", { class: "sub-h" }, "Пароль"),
+        h("p", { class: "muted small" }, provider === "email" ? "Смена пароля для входа по почте." : "Можно задать пароль, чтобы входить и по почте."),
+        passForm),
+      h("div", { class: "stack" },
+        h("section", { class: "panel reveal" }, h("h2", null, icon("devices"), "Устройства"),
+          h("p", { class: "muted small" }, "Если вы входили с чужого телефона или компьютера, выйдите везде."),
+          h("div", { class: "stack" }, outAll, forget)),
+        h("section", { class: "panel reveal danger-zone" }, h("h2", null, icon("trash"), "Удаление аккаунта"),
+          h("p", { class: "muted small" }, "Удалятся аккаунт, профиль, все объявления, фото и ваши отзывы. Это нельзя отменить."),
+          h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: confirmDeleteAccount }, "Удалить аккаунт")),
+        h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: logout }, icon("logout"), "Выйти из аккаунта"))));
     reveal(view);
-
-    const { data, error } = await db.from("listings").select(LIST_FIELDS)
-      .eq("user_id", u.id).order("created_at", { ascending: false });
-    if (!alive()) return;
-    if (error) { list.replaceChildren(errorState(error.message, () => router())); return; }
-    let rows = data || [];
-    const paintStats = () => {
-      statCount.textContent = String(rows.length);
-      statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
-    };
-    const emptyBox = () => stateBox("📭", "У вас пока нет объявлений", "Разместите первое — это займёт минуту.",
-      h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление"));
-    const onDeleted = (it) => {
-      rows = rows.filter((r) => r.id !== it.id);
-      paintStats();
-      if (!rows.length) { list.replaceChildren(emptyBox()); reveal(list); }
-    };
-    paintStats();
-    list.replaceChildren(...(rows.length ? rows.map((r) => myRow(r, onDeleted)) : [emptyBox()]));
-    reveal(list);
   }
 
   /* ----- Избранное ----- */
@@ -1407,7 +1967,7 @@
       return;
     }
     grid.append(...skeletons(Math.min(ids.length, 8)));
-    const { data, error } = await db.from("listings").select(LIST_FIELDS).in("id", ids);
+    const { data, error } = await db.from("listings").select(LIST_SELECT).in("id", ids);
     if (!alive()) return;
     if (error) { grid.replaceChildren(errorState(error.message, () => router())); return; }
     // Удалённые объявления убираем из избранного
@@ -1579,9 +2139,12 @@
     [/^\/login$/, "login", pageLogin],
     [/^\/account$/, "account", pageAccount],
     [/^\/edit\/(\d+)$/, "edit", pageEdit],
-    [/^\/privacy$/, "privacy", pagePrivacy]
+    [/^\/privacy$/, "privacy", pagePrivacy],
+    [/^\/welcome$/, "welcome", pageWelcome],
+    [/^\/u\/([A-Za-z0-9_.]{3,24})$/, "user", pageUser]
   ];
-  const NAV_ALIAS = { login: "account", edit: "account" };
+  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account" };
+  const NEEDS_PROFILE = ["new", "edit", "account"];
   async function router() {
     const raw = location.hash.replace(/^#/, "");
     const qi = raw.indexOf("?");
@@ -1593,6 +2156,12 @@
     closeLayers(); closeModal(); closeLightbox(true);
     let route = null, match = null;
     for (const r of ROUTES) { match = path.match(r[0]); if (match) { route = r; break; } }
+    // Без профиля (тип аккаунта, ник) нельзя подавать объявления и открывать кабинет
+    if (route && NEEDS_PROFILE.includes(route[1]) && user() && !profileReady()) {
+      const nx = route[1] === "edit" ? "edit/" + match[1] : route[1];
+      location.replace("#/welcome?next=" + encodeURIComponent(nx));
+      return;
+    }
     const navKey = route ? (NAV_ALIAS[route[1]] || route[1]) : "";
     $$("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === navKey));
     if (!route || route[1] !== "catalog") $("#searchInput").value = "";
@@ -1637,10 +2206,14 @@
     const authInUrl = /(^#|[#&])(access_token|error_description|error)=/.test(location.hash) ||
       /[?&](code|error|error_description)=/.test(location.search);
     try { const { data } = await db.auth.getSession(); session = data.session; } catch (e) { session = null; }
+    if (user()) { try { await loadMyProfile(); } catch (e) {} }
     paintAuth();
     db.auth.onAuthStateChange((event, s) => {
       const had = !!user();
+      const prevId = had ? user().id : null;
       session = s;
+      if (!user()) myProfile = null;
+      else if (user().id !== prevId) setTimeout(() => { loadMyProfile(); }, 0);
       paintAuth();
       if (had && !user()) {
         const p = location.hash.replace(/^#/, "").split("?")[0];
@@ -1652,7 +2225,7 @@
         new URLSearchParams(location.search).get("error_description");
       let next = "account";
       try { next = safeNext(sessionStorage.getItem("authNext")); sessionStorage.removeItem("authNext"); } catch (e) {}
-      history.replaceState(null, "", location.pathname + (user() ? "#/" + next : "#/login"));
+      history.replaceState(null, "", location.pathname + (!user() ? "#/login" : profileReady() ? "#/" + next : "#/welcome?next=" + encodeURIComponent(next)));
       if (errText) toast("Не удалось войти: " + errText, "error");
       else if (user()) toast("Вы вошли в аккаунт", "success");
     }
