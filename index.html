@@ -2,414 +2,107 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Доска объявлений</title>
-<style>
-  :root {
-    --bg: #f4f5f7; --card: #ffffff; --text: #1b1d21; --muted: #6b7280;
-    --line: #e3e5e9; --accent: #12805c; --accent-text: #ffffff; --danger: #c0392b;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #121417; --card: #1c1f24; --text: #eceef1; --muted: #9aa1ab;
-      --line: #2c3037; --accent: #2fb380; --accent-text: #0d1512; --danger: #ff6b5b;
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  header {
-    position: sticky; top: 0; z-index: 5; background: var(--card);
-    border-bottom: 1px solid var(--line);
-  }
-  .bar {
-    max-width: 760px; margin: 0 auto; padding: 12px 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  }
-  h1 { font-size: 20px; margin: 0; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  .btn {
-    border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
-    background: var(--accent); color: var(--accent-text); font-weight: 600;
-  }
-  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
-  .btn:disabled { opacity: .6; cursor: default; }
-  input, select, textarea {
-    width: 100%; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--card);
-  }
-  textarea { min-height: 110px; resize: vertical; }
-  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .filters .search { grid-column: 1 / -1; }
-  .panel {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 16px; margin-bottom: 16px;
-  }
-  .panel h2 { margin: 0 0 12px; font-size: 18px; }
-  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
-  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
-  .actions { display: flex; gap: 8px; margin-top: 14px; }
-  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-  #status { color: var(--muted); margin: 8px 0 12px; min-height: 1.4em; }
-  #status.error { color: var(--danger); }
-  #formMsg { margin: 10px 0 0; min-height: 1.4em; color: var(--danger); }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 14px 16px; margin-bottom: 10px;
-  }
-  .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-  .card h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
-  .price { font-weight: 700; white-space: nowrap; }
-  .meta { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
-  .desc { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; }
-  .desc.clamp {
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .more {
-    background: none; border: 0; padding: 0; color: var(--accent);
-    cursor: pointer; font-size: 14px; margin-bottom: 8px;
-  }
-  .contact { font-size: 15px; overflow-wrap: anywhere; }
-  .contact a { color: var(--accent); }
-  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
-  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 16px 40px; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Доска объявлений: покупайте и продавайте рядом с домом. Бесплатно и без регистрации.">
+<meta name="theme-color" content="#0fa36b">
+<title>Ярмарка — доска объявлений</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230fa36b'/%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EЯ%3C/text%3E%3C/svg%3E">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem("theme");
+      if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-  <div class="bar">
-    <h1>Объявления</h1>
-    <button class="btn" id="addBtn" type="button">+ Подать</button>
+<header class="topbar" id="topbar">
+  <div class="container topbar-row">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Меню" data-icon="menu"></button>
+    <a class="logo" href="#/" aria-label="На главную">
+      <span class="logo-mark" data-site-letter>Я</span>
+      <span class="logo-text" data-site-name>Ярмарка</span>
+    </a>
+    <form class="search" id="searchForm" role="search">
+      <span class="search-ic" data-icon="search"></span>
+      <input id="searchInput" type="search" placeholder="Поиск среди объявлений" autocomplete="off" enterkeyhint="search" aria-label="Поиск">
+      <button class="btn btn-primary btn-sm" type="submit">Найти</button>
+    </form>
+    <nav class="top-links only-desktop" aria-label="Основное меню">
+      <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Каталог</a>
+      <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Сменить тему"></button>
+    <a class="btn btn-primary only-desktop" href="#/new"><span data-icon="plus"></span>Подать объявление</a>
   </div>
 </header>
 
-<main>
-  <section class="panel" id="formPanel" hidden>
-    <h2>Новое объявление</h2>
-    <form id="form" novalidate>
-      <label for="f-title">Заголовок *</label>
-      <input id="f-title" maxlength="100" required placeholder="Например: iPhone 13, 128 ГБ">
+<div class="overlay" id="overlay"></div>
 
-      <label for="f-category">Категория *</label>
-      <select id="f-category" required></select>
-
-      <div class="row">
-        <div>
-          <label for="f-price">Цена</label>
-          <input id="f-price" type="number" min="0" step="1" inputmode="decimal" placeholder="Пусто — договорная">
-        </div>
-        <div>
-          <label for="f-currency">Валюта</label>
-          <select id="f-currency">
-            <option value="MDL">MDL</option>
-            <option value="EUR">EUR</option>
-            <option value="USD">USD</option>
-          </select>
-        </div>
-      </div>
-
-      <label for="f-city">Город</label>
-      <input id="f-city" maxlength="60" placeholder="Например: Кишинёв">
-
-      <label for="f-desc">Описание</label>
-      <textarea id="f-desc" maxlength="2000" placeholder="Состояние, детали, условия"></textarea>
-
-      <label for="f-contact">Контакт *</label>
-      <input id="f-contact" maxlength="100" required placeholder="Телефон или Telegram">
-
-      <div class="hp" aria-hidden="true">
-        <label for="f-website">Не заполняйте это поле</label>
-        <input id="f-website" tabindex="-1" autocomplete="off">
-      </div>
-
-      <p id="formMsg"></p>
-      <div class="actions">
-        <button class="btn" id="submitBtn" type="submit">Опубликовать</button>
-        <button class="btn ghost" id="cancelBtn" type="button">Отмена</button>
-      </div>
-    </form>
-  </section>
-
-  <div class="filters">
-    <input class="search" id="q" type="search" placeholder="Поиск по объявлениям">
-    <select id="catFilter"></select>
-    <select id="sort">
-      <option value="new">Сначала новые</option>
-      <option value="cheap">Сначала дешёвые</option>
-      <option value="expensive">Сначала дорогие</option>
-    </select>
+<aside class="drawer" id="drawer" aria-label="Меню">
+  <div class="drawer-head">
+    <a class="logo" href="#/">
+      <span class="logo-mark" data-site-letter>Я</span>
+      <span class="logo-text" data-site-name>Ярмарка</span>
+    </a>
+    <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть меню" data-icon="close"></button>
   </div>
+  <a class="btn btn-primary btn-block" href="#/new"><span data-icon="plus"></span>Подать объявление</a>
+  <nav class="drawer-nav">
+    <a href="#/" data-nav="home"><span data-icon="home"></span>Главная</a>
+    <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Все объявления</a>
+    <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
+    <a href="#/rules" data-nav="rules"><span data-icon="shield"></span>Правила и безопасность</a>
+  </nav>
+  <div class="drawer-title">Категории</div>
+  <nav class="drawer-cats" id="drawerCats"></nav>
+</aside>
 
-  <p id="status">Загрузка…</p>
-  <div id="list"></div>
-</main>
+<main class="container" id="view"></main>
 
-<footer>Не переводите предоплату незнакомым людям. Встречайтесь в людных местах.</footer>
+<footer class="footer">
+  <div class="container footer-grid">
+    <div>
+      <a class="logo" href="#/">
+        <span class="logo-mark" data-site-letter>Я</span>
+        <span class="logo-text" data-site-name>Ярмарка</span>
+      </a>
+      <p class="muted">Бесплатная доска объявлений. Покупайте и продавайте без регистрации.</p>
+    </div>
+    <div>
+      <h4>Категории</h4>
+      <ul id="footerCats"></ul>
+    </div>
+    <div>
+      <h4>Помощь</h4>
+      <ul>
+        <li><a href="#/new">Подать объявление</a></li>
+        <li><a href="#/rules">Правила и безопасность</a></li>
+        <li><a href="#/favorites">Избранное</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">© <span id="year"></span> <span data-site-name>Ярмарка</span>. Не переводите предоплату незнакомым людям.</div>
+</footer>
+
+<nav class="bottom-nav" aria-label="Нижнее меню">
+  <a href="#/" data-nav="home"><span data-icon="home"></span><small>Главная</small></a>
+  <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span><small>Каталог</small></a>
+  <a href="#/new" class="bn-add" data-nav="new" aria-label="Подать объявление"><span data-icon="plus"></span></a>
+  <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><small>Избранное</small><span class="badge" data-fav-count hidden></span></a>
+  <button type="button" id="menuBtn2"><span data-icon="menu"></span><small>Меню</small></button>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<button class="to-top" id="toTop" type="button" aria-label="Наверх" data-icon="up"></button>
+<div class="lightbox" id="lightbox"></div>
+<div class="modal-wrap" id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  // ---- Настройки проекта Supabase ----
-  const SUPABASE_URL = "https://kwgtwhonqvnhnhqgpdem.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_CQky8A3fIDl8aG9nwqwHpg_20H5yKUn";
-
-  const CATEGORIES = {
-    transport: "Транспорт",
-    realty: "Недвижимость",
-    electronics: "Электроника",
-    jobs: "Работа",
-    services: "Услуги",
-    home: "Дом и сад",
-    clothes: "Одежда",
-    other: "Другое"
-  };
-  const COOLDOWN_MS = 60 * 1000;
-
-  const $ = (id) => document.getElementById(id);
-  const statusEl = $("status");
-  const listEl = $("list");
-  let all = [];
-
-  function setStatus(text, isError) {
-    statusEl.textContent = text;
-    statusEl.classList.toggle("error", !!isError);
-  }
-
-  // Заполняем списки категорий
-  function fillCategories() {
-    const formSel = $("f-category");
-    const filterSel = $("catFilter");
-    formSel.append(new Option("Выберите категорию", ""));
-    filterSel.append(new Option("Все категории", ""));
-    for (const [key, label] of Object.entries(CATEGORIES)) {
-      formSel.append(new Option(label, key));
-      filterSel.append(new Option(label, key));
-    }
-  }
-
-  if (!window.supabase) {
-    setStatus("Не удалось загрузить библиотеку. Проверьте интернет и обновите страницу.", true);
-    throw new Error("supabase-js not loaded");
-  }
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  async function load() {
-    setStatus("Загрузка…");
-    const { data, error } = await db
-      .from("listings")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(300);
-    if (error) {
-      setStatus("Не удалось загрузить объявления: " + error.message, true);
-      return;
-    }
-    all = data || [];
-    render();
-  }
-
-  function formatPrice(item) {
-    if (item.price === null || item.price === undefined) return "Договорная";
-    const n = Number(item.price);
-    return n.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " " + item.currency;
-  }
-
-  function formatDate(iso) {
-    const d = new Date(iso);
-    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) +
-      ", " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  }
-
-  function contactNode(contact) {
-    const span = document.createElement("div");
-    span.className = "contact";
-    span.append("Контакт: ");
-    const phone = contact.replace(/[\s()-]/g, "");
-    if (/^\+?\d{6,15}$/.test(phone)) {
-      const a = document.createElement("a");
-      a.href = "tel:" + phone;
-      a.textContent = contact;
-      span.append(a);
-    } else if (/^@[A-Za-z0-9_]{4,32}$/.test(contact)) {
-      const a = document.createElement("a");
-      a.href = "https://t.me/" + contact.slice(1);
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = contact;
-      span.append(a);
-    } else {
-      span.append(contact);
-    }
-    return span;
-  }
-
-  function card(item) {
-    const el = document.createElement("article");
-    el.className = "card";
-
-    const top = document.createElement("div");
-    top.className = "card-top";
-    const h = document.createElement("h3");
-    h.textContent = item.title;
-    const price = document.createElement("div");
-    price.className = "price";
-    price.textContent = formatPrice(item);
-    top.append(h, price);
-
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    const parts = [CATEGORIES[item.category] || "Другое"];
-    if (item.city) parts.push(item.city);
-    parts.push(formatDate(item.created_at));
-    meta.textContent = parts.join(" · ");
-
-    el.append(top, meta);
-
-    if (item.description) {
-      const desc = document.createElement("p");
-      desc.className = "desc clamp";
-      desc.textContent = item.description;
-      el.append(desc);
-      if (item.description.length > 160 || item.description.split("\n").length > 3) {
-        const more = document.createElement("button");
-        more.type = "button";
-        more.className = "more";
-        more.textContent = "Показать полностью";
-        more.addEventListener("click", () => {
-          const clamped = desc.classList.toggle("clamp");
-          more.textContent = clamped ? "Показать полностью" : "Свернуть";
-        });
-        el.append(more);
-      }
-    }
-
-    el.append(contactNode(item.contact));
-    return el;
-  }
-
-  function render() {
-    const q = $("q").value.trim().toLowerCase();
-    const cat = $("catFilter").value;
-    const sort = $("sort").value;
-
-    let items = all.filter((it) => {
-      if (cat && it.category !== cat) return false;
-      if (!q) return true;
-      return [it.title, it.description, it.city]
-        .some((v) => v && v.toLowerCase().includes(q));
-    });
-
-    if (sort !== "new") {
-      const dir = sort === "cheap" ? 1 : -1;
-      items = items.slice().sort((a, b) => {
-        // Объявления без цены — в конце списка
-        if (a.price === null && b.price === null) return 0;
-        if (a.price === null) return 1;
-        if (b.price === null) return -1;
-        return (Number(a.price) - Number(b.price)) * dir;
-      });
-    }
-
-    listEl.replaceChildren();
-    if (!items.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty";
-      empty.textContent = all.length
-        ? "Ничего не найдено. Попробуйте изменить поиск или категорию."
-        : "Объявлений пока нет. Станьте первым!";
-      listEl.append(empty);
-    } else {
-      for (const it of items) listEl.append(card(it));
-    }
-    setStatus(all.length ? "Найдено: " + items.length : "");
-  }
-
-  // ---- Форма ----
-  function openForm(open) {
-    $("formPanel").hidden = !open;
-    $("formMsg").textContent = "";
-    if (open) {
-      $("formPanel").scrollIntoView({ behavior: "smooth", block: "start" });
-      $("f-title").focus();
-    }
-  }
-
-  function lastPostTime() {
-    try { return Number(localStorage.getItem("lastPost") || 0); } catch (e) { return 0; }
-  }
-  function rememberPost() {
-    try { localStorage.setItem("lastPost", String(Date.now())); } catch (e) {}
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    const msg = $("formMsg");
-    msg.textContent = "";
-
-    // Ловушка для ботов: люди это поле не видят
-    if ($("f-website").value) return;
-
-    const title = $("f-title").value.trim();
-    const category = $("f-category").value;
-    const priceRaw = $("f-price").value.trim();
-    const currency = $("f-currency").value;
-    const city = $("f-city").value.trim();
-    const description = $("f-desc").value.trim();
-    const contact = $("f-contact").value.trim();
-
-    if (title.length < 3) { msg.textContent = "Заголовок должен быть не короче 3 символов."; return; }
-    if (!category) { msg.textContent = "Выберите категорию."; return; }
-    let price = null;
-    if (priceRaw !== "") {
-      price = Number(priceRaw.replace(",", "."));
-      if (!isFinite(price) || price < 0) { msg.textContent = "Цена должна быть положительным числом."; return; }
-    }
-    if (contact.length < 3) { msg.textContent = "Укажите контакт: телефон или Telegram."; return; }
-
-    const wait = COOLDOWN_MS - (Date.now() - lastPostTime());
-    if (wait > 0) {
-      msg.textContent = "Подождите " + Math.ceil(wait / 1000) + " с перед следующим объявлением.";
-      return;
-    }
-
-    const btn = $("submitBtn");
-    btn.disabled = true;
-    btn.textContent = "Публикуем…";
-
-    const { error } = await db.from("listings").insert({
-      title, category, price, currency,
-      city: city || null,
-      description,
-      contact
-    });
-
-    btn.disabled = false;
-    btn.textContent = "Опубликовать";
-
-    if (error) {
-      msg.textContent = "Не удалось опубликовать: " + error.message;
-      return;
-    }
-    rememberPost();
-    $("form").reset();
-    openForm(false);
-    await load();
-    setStatus("Объявление опубликовано!");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  // ---- Запуск ----
-  fillCategories();
-  $("addBtn").addEventListener("click", () => openForm($("formPanel").hidden));
-  $("cancelBtn").addEventListener("click", () => openForm(false));
-  $("form").addEventListener("submit", submit);
-  $("q").addEventListener("input", render);
-  $("catFilter").addEventListener("change", render);
-  $("sort").addEventListener("change", render);
-  load();
-</script>
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
