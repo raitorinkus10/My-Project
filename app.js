@@ -160,7 +160,7 @@
   }
   function avatarNode(p, cls) {
     const name = sellerTitle(p);
-    const el = h("div", { class: "avatar " + (cls || ""), style: "--c:" + (p && p.account_type === "business" ? "#3346c4" : "#0fa36b") });
+    const el = h("div", { class: "avatar " + (cls || ""), style: "--c:" + (p && p.account_type === "business" ? "#3346c4" : "#2563eb") });
     const src = avatarSrc(p);
     if (src) {
       const img = h("img", { src, alt: "", referrerpolicy: "no-referrer", loading: "lazy" });
@@ -313,33 +313,31 @@
     } else {
       media.append(h("div", { class: "media-ph" }, c.icon));
     }
-    // Один главный бейдж: скидка → на заказ → новое → хит
     const disc = discountOf(it);
-    let badge = null;
-    if (disc > 0) badge = ["sale", "−" + disc + "%"];
-    else if (it.availability === "order") badge = ["order", "На заказ"];
-    else if (it.condition === "new") badge = ["new", "Новое"];
-    else if ((it.views || 0) >= 50) badge = ["hit", "Хит"];
-    if (badge) media.append(h("span", { class: "tag tag-" + badge[0] }, badge[1]));
+    const tags = [];
+    if (it.availability === "order") tags.push(h("span", { class: "tag tag-order" }, "На заказ"));
+    if (it.condition === "new") tags.push(h("span", { class: "tag tag-new" }, "Новое"));
+    if ((it.views || 0) >= 50) tags.push(h("span", { class: "tag tag-hit" }, "Хит"));
+    if (tags.length) media.append(h("div", { class: "card-tags" }, tags.slice(0, 2)));
     media.append(favButton(it.id));
 
-    const sellerLine = it.seller && it.seller.account_type === "business"
-      ? h("div", { class: "card-seller" }, icon("shop"), h("span", null, sellerTitle(it.seller)))
-      : h("div", { class: "card-sub" }, subName(it.category, it.subcategory) || c.name);
+    const biz = it.seller && it.seller.account_type === "business";
     return h("a", { class: "card reveal", href: "#/item/" + it.id },
       media,
       h("div", { class: "card-body" },
-        sellerLine,
+        h("div", { class: "card-price-row" },
+          h("span", { class: "card-price" + (it.price === null ? " soft" : disc > 0 ? " sale" : "") }, fmtPrice(it)),
+          disc > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : "",
+          disc > 0 ? h("span", { class: "card-disc" }, "−" + disc + "%") : ""),
         h("div", { class: "card-title" }, it.title),
-        it.user_id ? h("div", { class: "card-rating", "data-uid": it.user_id }) : null,
+        it.user_id ? h("div", { class: "card-rating", "data-uid": it.user_id }) : "",
+        biz ? h("div", { class: "card-seller" }, icon("shop"), h("span", null, sellerTitle(it.seller))) : "",
         h("div", { class: "card-meta" },
-          it.city ? h("span", null, icon("pin"), it.city) : null,
-          it.availability === "order" && it.make_days ? h("span", null, icon("clock"), it.make_days + " дн.") : h("span", null, relDate(it.created_at))),
-        h("div", { class: "card-bottom" },
-          h("div", { class: "card-prices" },
-            h("span", { class: "card-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
-            disc > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : null),
-          h("span", { class: "card-go", "aria-hidden": "true" }, icon("chat")))));
+          it.city ? h("span", null, icon("pin"), it.city) : "",
+          it.availability === "order" && it.make_days
+            ? h("span", null, icon("clock"), it.make_days + " " + plural(it.make_days, "день", "дня", "дней"))
+            : h("span", null, relDate(it.created_at))),
+        h("span", { class: "card-cta" }, icon("chat"), "Связаться")));
   }
 
   // Рейтинг продавцов на карточках: один запрос на все видимые карточки
@@ -356,7 +354,8 @@
       els.forEach((e) => {
         const r = map.get(e.dataset.uid);
         if (!r || !r.count) { e.remove(); return; }
-        e.replaceChildren(h("span", { class: "star" }, "★"), " " + Number(r.avg).toFixed(1).replace(".", ","), h("small", null, " (" + r.count + ")"));
+        e.replaceChildren(h("span", { class: "star" }, "★"), Number(r.avg).toFixed(1).replace(".", ","),
+          h("small", null, "· " + r.count + " " + plural(r.count, "отзыв", "отзыва", "отзывов")));
       });
     }, 60);
   }
@@ -405,7 +404,7 @@
   }
 
   /* ---------- Фильтры каталога ---------- */
-  const SORTS = [["new", "Сначала новые"], ["cheap", "Сначала дешёвые"], ["expensive", "Сначала дорогие"], ["popular", "Популярные"]];
+  const SORTS = [["new", "Сначала новые"], ["cheap", "Сначала дешёвые"], ["expensive", "Сначала дорогие"], ["popular", "Популярные"]]; // eslint-disable-line no-unused-vars
   function readFilters(p) {
     return {
       q: p.get("q") || "", cat: p.get("cat") || "", city: p.get("city") || "",
@@ -451,16 +450,17 @@
   /* ================= СТРАНИЦЫ ================= */
 
   /* ----- Главная ----- */
-  function heroCarousel(slides) {
-    let cur = 0, timer = null, paused = false;
-    const track = h("div", { class: "hc-track" }, slides.map((s, k) => h("div", { class: "hc-slide hc-s" + (k % 3) },
-      h("div", { class: "hc-text" },
-        h("span", { class: "hc-kicker" }, s.kicker),
-        h(k === 0 ? "h1" : "h2", { class: "hc-title" }, s.title, " ", h("span", { class: "hc-accent" }, s.accent)),
+  // Баннер-слайдер на главной (свайп, стрелки, автопрокрутка)
+  function promoSlider(slides) {
+    let cur = 0, paused = false;
+    const track = h("div", { class: "pm-track" }, slides.map((s, k) => h("a", { class: "pm-slide pm-s" + (k % 3), href: s.link },
+      h("div", { class: "pm-text" },
+        h("span", { class: "pm-kicker" }, s.kicker),
+        h(k === 0 ? "h1" : "h2", { class: "pm-title" }, s.title, " ", h("span", null, s.accent)),
         h("p", null, s.text),
-        h("a", { class: "btn btn-primary btn-lg hc-btn", href: s.link }, s.button, icon("right"))),
-      h("div", { class: "hc-art", "aria-hidden": "true" }, (s.icons || []).map((e) => h("span", null, e))))));
-    const dots = h("div", { class: "hc-dots" }, slides.map((_, k) =>
+        h("span", { class: "pm-btn" }, s.button, icon("right"))),
+      h("div", { class: "pm-art", "aria-hidden": "true" }, (s.icons || []).slice(0, 4).map((e) => h("span", null, e))))));
+    const dots = h("div", { class: "pm-dots" }, slides.map((_, k) =>
       h("button", { type: "button", class: k ? "" : "on", "aria-label": "Слайд " + (k + 1), onclick: () => go(k) })));
     function go(n) {
       cur = (n + slides.length) % slides.length;
@@ -468,101 +468,131 @@
     }
     track.addEventListener("scroll", () => {
       const k = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-      if (k !== cur) cur = k;
+      cur = k;
       Array.from(dots.children).forEach((d, j) => d.classList.toggle("on", j === k));
     }, { passive: true });
-    const wrap = h("section", { class: "hc" }, track,
+    const wrap = h("div", { class: "pm" }, track,
       slides.length > 1 ? [
-        h("button", { type: "button", class: "hc-nav prev", "aria-label": "Предыдущий слайд", onclick: () => go(cur - 1) }, icon("left")),
-        h("button", { type: "button", class: "hc-nav next", "aria-label": "Следующий слайд", onclick: () => go(cur + 1) }, icon("right")),
-        dots] : null);
+        h("button", { type: "button", class: "pm-nav prev", "aria-label": "Назад", onclick: () => go(cur - 1) }, icon("left")),
+        h("button", { type: "button", class: "pm-nav next", "aria-label": "Вперёд", onclick: () => go(cur + 1) }, icon("right")),
+        dots] : "");
     wrap.addEventListener("pointerenter", () => { paused = true; });
     wrap.addEventListener("pointerleave", () => { paused = false; });
     wrap.addEventListener("touchstart", () => { paused = true; setTimeout(() => { paused = false; }, 8000); }, { passive: true });
     if (slides.length > 1) {
-      timer = setInterval(() => {
+      const timer = setInterval(() => {
         if (!wrap.isConnected) { clearInterval(timer); return; }
         if (!paused && !document.hidden) go(cur + 1);
-      }, 6000);
+      }, 5500);
     }
     return wrap;
   }
 
-  function rail(items) {
-    return h("div", { class: "rail" }, items.map(card));
+  function rail(items) { return h("div", { class: "rail" }, items.map(card)); }
+
+  function shopCard(p) {
+    const rate = h("span", { class: "shop-rate", "data-uid": p.id });
+    return h("a", { class: "shop-card reveal", href: "#/u/" + p.nickname },
+      avatarNode(p, "avatar-lg"),
+      h("b", null, sellerTitle(p)),
+      h("small", null, KIND[p.business_kind] || "Компания"),
+      rate);
   }
 
   async function pageHome(alive) {
     document.title = C.SITE_NAME + " — электроника, ручная работа и выпечка в Молдове";
-    const features = h("div", { class: "features" }, [
-      ["gift", "Бесплатное размещение", "Без комиссий и платных пакетов"],
-      ["star", "Отзывы и рейтинг", "Выбирайте проверенных продавцов"],
-      ["shop", "Магазины и мастера", "Ручная работа и товары на заказ"],
-      ["shield", "Безопасная сделка", "Без предоплаты незнакомцам"]
-    ].map(([ic, t, d]) => h("div", { class: "feature reveal" }, h("span", { class: "feature-ic" }, icon(ic)),
-      h("div", null, h("b", null, t), h("small", null, d)))));
-
-    const countEls = {};
     const visibleCats = C.CATEGORIES.filter((c) => !c.hidden);
-    const cats = h("div", { class: "cat-grid" }, visibleCats.map((c) => {
-      countEls[c.id] = h("small", null, " ");
-      return h("a", { class: "cat-tile reveal", href: "#/catalog?cat=" + c.id, style: "--c:" + c.color },
-        h("span", { class: "cat-ico" }, c.icon), h("span", { class: "cat-name" }, c.name), countEls[c.id]);
-    }));
 
-    const hits = h("div", { class: "rail" }, skeletons(5));
-    const ordered = h("div", { class: "rail" }, skeletons(5));
-    const latest = h("div", { class: "grid" }, skeletons(10));
-    const orderedSection = section("Сделано на заказ", ordered,
-      h("a", { href: "#/catalog?avail=order", class: "link" }, "Смотреть все ", icon("right")));
-    const steps = h("div", { class: "steps" }, [
-      ["camera", "Сфотографируйте", "До 8 фото. Сайт сам уменьшит их, чтобы страница грузилась быстро."],
-      ["plus", "Опишите товар", "Название, цена, наличие или срок изготовления. Всё можно изменить в кабинете."],
-      ["chat", "Получайте сообщения", "Покупатели свяжутся с вами по телефону, Viber, WhatsApp или Telegram."]
-    ].map(([ic, t, d], i) => h("div", { class: "step reveal" },
-      h("div", { class: "step-top" }, h("div", { class: "step-ic" }, icon(ic)), h("div", { class: "step-num" }, String(i + 1))),
-      h("h3", null, t), h("p", null, d))));
+    // 1. Баннеры: большой слайдер + две плитки
+    const promo = h("section", { class: "promo" },
+      promoSlider(C.BANNERS || []),
+      h("div", { class: "promo-side" },
+        h("a", { class: "promo-tile pt-order", href: "#/catalog?avail=order" },
+          h("b", null, "Сделано на заказ"), h("small", null, "Торты, 3D-печать, шитьё — к вашей дате"), h("span", { class: "pt-emoji" }, "🎂")),
+        h("a", { class: "promo-tile pt-sell", href: "#/new" },
+          h("b", null, "Продавайте бесплатно"), h("small", null, "Объявление за 2 минуты, без комиссий"), h("span", { class: "pt-emoji" }, "🚀"))));
+
+    // 2. Круглые категории
+    const rcats = h("section", { class: "rcats" }, visibleCats.map((c) =>
+      h("a", { class: "rcat", href: "#/catalog?cat=" + c.id, style: "--c:" + c.color },
+        h("span", { class: "rcat-ic" }, c.icon), h("span", { class: "rcat-name" }, c.name))));
+
+    // 3. Блоки товаров
+    const sales = h("div", { class: "rail" }, skeletons(6));
+    const salesSec = section("Скидки дня", sales, h("a", { href: "#/catalog?sort=cheap", class: "link" }, "Все ", icon("right")), "sec-hot");
+    const shops = h("div", { class: "rail shops" });
+    const shopsSec = section("Магазины и мастера", shops);
+    const ordered = h("div", { class: "rail" }, skeletons(6));
+    const orderedSec = section("Сделано на заказ", ordered, h("a", { href: "#/catalog?avail=order", class: "link" }, "Все ", icon("right")));
+    const feed = h("div", { class: "grid" }, skeletons(12));
+    const moreBtn = h("button", { type: "button", class: "btn btn-ghost btn-lg" }, "Показать ещё");
+    const moreWrap = h("div", { class: "more-wrap", hidden: true }, moreBtn);
+    const feedSec = section("Популярное", h("div", null, feed, moreWrap), h("a", { href: "#/catalog?sort=popular", class: "link" }, "Каталог ", icon("right")));
+
+    // 4. Доверие
+    const trust = h("section", { class: "trust" }, [
+      ["gift", "Бесплатно", "Без комиссий и платных пакетов"],
+      ["star", "Рейтинг продавцов", "Отзывы покупателей"],
+      ["shop", "Магазины и мастера", "Ручная работа и заказы"],
+      ["shield", "Без предоплаты", "Встречайтесь и проверяйте"]
+    ].map(([ic, t, d]) => h("div", { class: "trust-item" }, h("span", { class: "trust-ic" }, icon(ic)),
+      h("div", null, h("b", null, t), h("small", null, d)))));
     const safety = h("div", { class: "safety reveal" },
       h("div", { class: "safety-ic" }, icon("shield")),
       h("div", null,
         h("h3", null, "Безопасная сделка"),
-        h("p", null, C.SITE_NAME + " не занимается доставкой и не принимает оплату. Если вам прислали ссылку «получить деньги» или «оформить доставку» — это мошенники. Не сообщайте данные карты и коды из SMS."),
-        h("a", { href: "#/rules", class: "link" }, "Подробнее о правилах ", icon("right"))));
+        h("p", null, C.SITE_NAME + " не занимается доставкой и не принимает оплату. Ссылки «получить деньги» или «оформить доставку» присылают мошенники. Не сообщайте данные карты и коды из SMS."),
+        h("a", { href: "#/rules", class: "link" }, "Правила и безопасность ", icon("right"))));
 
-    view.append(heroCarousel(C.BANNERS || []), features,
-      section("Хиты продаж", hits, h("a", { href: "#/catalog?sort=popular", class: "link" }, "Смотреть все ", icon("right")), "sec-hot"),
-      section("Категории", cats),
-      orderedSection,
-      section("Свежие объявления", latest, h("a", { href: "#/catalog", class: "link" }, "Все объявления ", icon("right"))),
-      section("Как продавать", steps),
-      safety);
+    view.append(promo, rcats, salesSec, orderedSec, shopsSec, feedSec, trust, safety);
     reveal(view);
 
-    const [hitRes, ordRes, latestRes] = await Promise.all([
-      db.from("listings").select(LIST_SELECT).order("views", { ascending: false }).order("created_at", { ascending: false }).limit(10),
-      db.from("listings").select(LIST_SELECT).eq("availability", "order").order("created_at", { ascending: false }).limit(10),
-      db.from("listings").select(LIST_SELECT).order("created_at", { ascending: false }).limit(10)
+    const [saleRes, ordRes, shopRes] = await Promise.all([
+      db.from("listings").select(LIST_SELECT).not("old_price", "is", null).order("created_at", { ascending: false }).limit(12),
+      db.from("listings").select(LIST_SELECT).eq("availability", "order").order("created_at", { ascending: false }).limit(12),
+      db.from("profiles").select(PROFILE_FIELDS).eq("account_type", "business").order("created_at", { ascending: false }).limit(12)
     ]);
     if (!alive()) return;
-    const empty = () => stateBox("🛍️", "Пока пусто", "Станьте первым, кто разместит товар!",
-      h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление"));
-    if (hitRes.error) hits.replaceWith(errorState(hitRes.error.message, () => router()));
-    else if (!hitRes.data.length) hits.closest(".section").remove();
-    else hits.replaceChildren(...hitRes.data.map(card));
-    if (ordRes.error || !ordRes.data.length) orderedSection.remove();
-    else ordered.replaceChildren(...ordRes.data.map(card));
-    if (latestRes.error) latest.replaceChildren(errorState(latestRes.error.message, () => router()));
-    else if (!latestRes.data.length) latest.replaceChildren(empty());
-    else latest.replaceChildren(...latestRes.data.map(card));
+    if (saleRes.error || !saleRes.data.length) salesSec.remove(); else sales.replaceChildren(...saleRes.data.map(card));
+    if (ordRes.error || !ordRes.data.length) orderedSec.remove(); else ordered.replaceChildren(...ordRes.data.map(card));
+    reveal(view);
+    if (shopRes.error || !shopRes.data || !shopRes.data.length) shopsSec.remove();
+    else {
+      shops.replaceChildren(...shopRes.data.map(shopCard));
+      const ids = shopRes.data.map((p) => p.id);
+      db.from("rating_summary").select("target_id,avg,count").eq("role", "seller").in("target_id", ids).then(({ data }) => {
+        const m = new Map((data || []).map((r) => [r.target_id, r]));
+        $$(".shop-rate", shops).forEach((el) => {
+          const r = m.get(el.dataset.uid);
+          el.replaceChildren(r && r.count ? h("span", null, "★ " + Number(r.avg).toFixed(1).replace(".", ",") + " · " + r.count + " " + plural(r.count, "отзыв", "отзыва", "отзывов")) : h("span", { class: "muted" }, "Новый продавец"));
+        });
+      });
+    }
     reveal(view);
 
-    const counts = await Promise.all(visibleCats.map((c) =>
-      db.from("listings").select("id", { count: "exact", head: true }).eq("category", c.id)));
-    if (!alive()) return;
-    counts.forEach((r, i) => {
-      const n = r.count || 0;
-      countEls[visibleCats[i].id].textContent = r.error ? "" : n + " " + plural(n, "товар", "товара", "товаров");
-    });
+    // Лента «Популярное» с подгрузкой
+    let page = 0;
+    const SIZE = 24;
+    async function loadFeed() {
+      moreBtn.disabled = true;
+      const from = page * SIZE;
+      const { data, error, count } = await db.from("listings").select(LIST_SELECT, { count: "exact" })
+        .order("views", { ascending: false }).order("created_at", { ascending: false }).range(from, from + SIZE - 1);
+      if (!alive()) return;
+      moreBtn.disabled = false;
+      if (error) { if (!page) feed.replaceChildren(errorState(error.message, () => router())); return; }
+      if (!page) feed.replaceChildren();
+      data.forEach((it) => feed.append(card(it)));
+      page++;
+      if (!feed.children.length) {
+        feed.replaceChildren(stateBox("🛍️", "Пока пусто", "Станьте первым, кто разместит товар!",
+          h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление")));
+      }
+      moreWrap.hidden = page * SIZE >= (count || 0);
+      reveal(feed);
+    }
+    moreBtn.addEventListener("click", loadFeed);
+    await loadFeed();
   }
 
   /* ----- Каталог ----- */
@@ -647,8 +677,10 @@
     let mode = store.get("viewMode", "grid");
     const grid = h("div", { class: "grid" + (mode === "list" ? " list" : "") });
     const countEl = h("span", { class: "muted" }, "Загрузка…");
-    const sortSel = selectEl("sort", SORTS, f.sort, "Сортировка");
-    sortSel.addEventListener("change", () => { location.hash = filtersHash(Object.assign({}, f, { sort: sortSel.value })); });
+    // Сортировка вкладками, как на маркетплейсах
+    const SORT_TABS = [["popular", "Популярные"], ["new", "Новые"], ["cheap", "Дешевле"], ["expensive", "Дороже"]];
+    const sortSel = h("div", { class: "sort-tabs", role: "tablist" }, SORT_TABS.map(([v, l]) =>
+      h("a", { href: filtersHash(Object.assign({}, f, { sort: v })), class: "sort-tab" + (f.sort === v ? " on" : ""), role: "tab" }, l)));
     const modeBtns = ["grid", "list"].map((md) => h("button", {
       type: "button", class: "icon-btn" + (mode === md ? " active" : ""), "aria-label": md === "grid" ? "Плиткой" : "Списком",
       onclick: (e) => {
@@ -2331,10 +2363,10 @@
   }
   function paintTheme() {
     const dark = currentTheme() === "dark";
-    themeBtn.classList.toggle("dark", dark);
+    themeBtn.innerHTML = svg(dark ? "sun" : "moon");
     themeBtn.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
     const meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0b0d12" : "#2563eb");
+    if (meta) meta.setAttribute("content", dark ? "#16171d" : "#ff5a1f");
   }
   themeBtn.addEventListener("click", () => {
     const t = currentTheme() === "dark" ? "light" : "dark";
@@ -2402,7 +2434,9 @@
     // Боковое меню: подсветка текущей категории
     const curCatId = route && route[1] === "catalog" ? params.get("cat") || "" : "";
     const orderOnly = route && route[1] === "catalog" && params.get("avail") === "order" && !curCatId;
-    $$("#sideCats a").forEach((x) => x.classList.toggle("active", x.dataset.cat === curCatId));
+    $$("#sideCats a, #hdrCats a[data-cat]").forEach((x) => x.classList.toggle("active", x.dataset.cat === curCatId));
+    const hdrOrder = $("#hdrCats a[data-order]");
+    if (hdrOrder) hdrOrder.classList.toggle("active", orderOnly);
     const sideAll = $("[data-side-all]"), sideOrder = $("[data-side-order]");
     if (sideAll) sideAll.classList.toggle("active", !!route && route[1] === "catalog" && !curCatId && !orderOnly);
     if (sideOrder) sideOrder.classList.toggle("active", orderOnly);
@@ -2437,10 +2471,22 @@
     $$("[data-site-letter]").forEach((el) => { el.textContent = C.SITE_NAME.charAt(0).toUpperCase(); });
     $("#year").textContent = String(new Date().getFullYear());
     $$("[data-site-slogan]").forEach((el) => { el.textContent = C.SLOGAN || ""; });
-    $("#sideCats").replaceChildren(...C.CATEGORIES.map((c) =>
-      h("a", { href: "#/catalog?cat=" + c.id, "data-cat": c.id }, h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), h("span", null, c.name))));
-    $("#drawerCats").replaceChildren(...C.CATEGORIES.map((c) =>
-      h("a", { href: "#/catalog?cat=" + c.id }, h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), c.name)));
+    // Полоса категорий под шапкой
+    $("#hdrCats").replaceChildren(
+      h("a", { href: "#/catalog?sort=cheap", class: "hot" }, "🔥 Скидки"),
+      h("a", { href: "#/catalog?avail=order", "data-order": "1" }, "🎂 На заказ"),
+      ...C.CATEGORIES.filter((c) => !c.hidden).map((c) => h("a", { href: "#/catalog?cat=" + c.id, "data-cat": c.id }, c.icon + " " + c.name)));
+    // Каталог в выезжающем меню: категории с подкатегориями
+    $("#drawerCats").replaceChildren(...C.CATEGORIES.map((c) => {
+      const subs = c.subs || [];
+      if (!subs.length) return h("a", { class: "drawer-cat-link", href: "#/catalog?cat=" + c.id },
+        h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), c.name);
+      return h("details", null,
+        h("summary", null, h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), c.name),
+        h("div", { class: "drawer-subs" },
+          h("a", { class: "all", href: "#/catalog?cat=" + c.id }, "Все товары раздела"),
+          subs.map(([v, l]) => h("a", { href: "#/catalog?cat=" + c.id + "&sub=" + v }, l))));
+    }));
     $("#footerCats").replaceChildren(...C.CATEGORIES.map((c) => h("li", null, h("a", { href: "#/catalog?cat=" + c.id }, c.name))));
     document.body.append(h("datalist", { id: "cityList" }, C.CITIES.map((c) => h("option", { value: c }))));
     paintTheme();
