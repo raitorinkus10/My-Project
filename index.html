@@ -3,10 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Доска объявлений: покупайте и продавайте рядом с домом. Бесплатные объявления с личным кабинетом.">
-<meta name="theme-color" content="#0fa36b">
-<title>Ярмарка — доска объявлений</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230fa36b'/%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EЯ%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Ярмарка — бесплатная площадка Молдовы: электроника, товары ручной работы, выпечка на заказ, 3D-печать, шитьё и вязание. Магазины и мастера из Кишинёва, Бельц и других городов.">
+<meta name="theme-color" content="#2563eb">
+<meta property="og:site_name" content="Ярмарка">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raitorinkus10.github.io/yarmarka/">
+<meta property="og:title" content="Ярмарка — покупай, продавай, развивайся">
+<meta property="og:description" content="Электроника, ручная работа, выпечка и товары на заказ от магазинов и мастеров Молдовы. Размещение бесплатно.">
+<meta property="og:image" content="https://raitorinkus10.github.io/yarmarka/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ru_RU">
+<meta name="twitter:card" content="summary_large_image">
+<title>Ярмарка — электроника, ручная работа и выпечка в Молдове</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%232563eb'/%3E%3Cpath d='M30 40h40l-3 34a5 5 0 0 1-5 4.5H38a5 5 0 0 1-5-4.5z' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3Cpath d='M41 44V35a9 9 0 0 1 18 0v9' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
   (function () {
     try {
@@ -22,21 +32,18 @@
 <header class="topbar" id="topbar">
   <div class="container topbar-row">
     <button class="icon-btn" id="menuBtn" type="button" aria-label="Меню" data-icon="menu"></button>
-    <a class="logo" href="#/" aria-label="На главную">
-      <span class="logo-mark" data-site-letter>Я</span>
-      <span class="logo-text" data-site-name>Ярмарка</span>
+    <a class="logo brand" href="#/" aria-label="На главную">
+      <span class="logo-mark" data-icon="bag"></span>
+      <span class="brand-text"><span class="logo-text" data-site-name>Ярмарка</span><small class="brand-slogan" data-site-slogan></small></span>
     </a>
     <form class="search" id="searchForm" role="search">
       <span class="search-ic" data-icon="search"></span>
-      <input id="searchInput" type="search" placeholder="Поиск среди объявлений" autocomplete="off" enterkeyhint="search" aria-label="Поиск">
-      <button class="btn btn-primary btn-sm" type="submit">Найти</button>
+      <input id="searchInput" type="search" placeholder="Поиск товаров, магазинов, мастеров…" autocomplete="off" enterkeyhint="search" aria-label="Поиск">
+      <a class="search-filter" href="#/catalog" aria-label="Фильтры" data-icon="sliders"></a>
     </form>
-    <nav class="top-links only-desktop" aria-label="Основное меню">
-      <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Каталог</a>
-      <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
-      <a href="#/account" data-nav="account"><span data-icon="user"></span><span data-auth-label>Войти</span></a>
-    </nav>
-    <button class="icon-btn" id="themeBtn" type="button" aria-label="Сменить тему"></button>
+    <button class="theme-pill" id="themeBtn" type="button" aria-label="Сменить тему"><span data-icon="sun"></span><span data-icon="moon"></span><i></i></button>
+    <a class="icon-btn head-ic only-desktop" href="#/favorites" data-nav="favorites" aria-label="Избранное"><span data-icon="heart"></span><span class="badge" data-fav-count hidden></span></a>
+    <a class="icon-btn head-ic only-desktop" href="#/account" data-nav="account" aria-label="Кабинет"><span data-icon="user"></span></a>
     <a class="btn btn-primary only-desktop" href="#/new"><span data-icon="plus"></span>Подать объявление</a>
   </div>
 </header>
@@ -46,7 +53,7 @@
 <aside class="drawer" id="drawer" aria-label="Меню">
   <div class="drawer-head">
     <a class="logo" href="#/">
-      <span class="logo-mark" data-site-letter>Я</span>
+      <span class="logo-mark" data-icon="bag"></span>
       <span class="logo-text" data-site-name>Ярмарка</span>
     </a>
     <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть меню" data-icon="close"></button>
@@ -65,13 +72,30 @@
   <nav class="drawer-cats" id="drawerCats"></nav>
 </aside>
 
-<main class="container" id="view"></main>
+<div class="container shell">
+  <aside class="sidenav" id="sidenav" aria-label="Категории">
+    <nav class="side-links">
+      <a href="#/" data-nav="home"><span data-icon="home"></span>Главная</a>
+      <a href="#/catalog" data-nav="catalog" data-side-all><span data-icon="grid"></span>Все товары</a>
+      <a href="#/catalog?avail=order" data-side-order><span data-icon="clock"></span>На заказ</a>
+    </nav>
+    <div class="side-title">Категории</div>
+    <nav class="side-cats" id="sideCats"></nav>
+    <a class="side-promo" href="#/new">
+      <span class="side-promo-ic">👑</span>
+      <b>Станьте продавцом</b>
+      <small>Разместите товар бесплатно — магазин или мастерская</small>
+      <span class="side-promo-go" data-icon="right"></span>
+    </a>
+  </aside>
+  <main id="view"></main>
+</div>
 
 <footer class="footer">
   <div class="container footer-grid">
     <div>
       <a class="logo" href="#/">
-        <span class="logo-mark" data-site-letter>Я</span>
+        <span class="logo-mark" data-icon="bag"></span>
         <span class="logo-text" data-site-name>Ярмарка</span>
       </a>
       <p class="muted">Бесплатная доска объявлений. Смотреть объявления можно без регистрации.</p>
