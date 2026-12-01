@@ -41,6 +41,19 @@
     bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
     trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
+    c_phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+    c_scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+    c_cake: '<path d="M4 21h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16.5c1.3 0 2-.9 4-.9s2.7.9 4 .9 2-.9 4-.9 2.7.9 4 .9"/><path d="M12 12V8"/><path d="M12 8a1.5 1.5 0 0 1-1.5-1.5C10.5 5.5 12 4 12 4s1.5 1.5 1.5 2.5A1.5 1.5 0 0 1 12 8z"/>',
+    c_cube: '<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>',
+    c_spool: '<path d="M6 3h12M6 21h12"/><rect x="8" y="5" width="8" height="14" rx="1"/><path d="M8 9h8M8 13h8"/>',
+    c_shirt: '<path d="M20.4 6.6 16 4a4 4 0 0 1-8 0L3.6 6.6a1 1 0 0 0-.5 1.2l1.2 3.3a1 1 0 0 0 1.2.6L7 11v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-9l1.5.7a1 1 0 0 0 1.2-.6l1.2-3.3a1 1 0 0 0-.5-1.2z"/>',
+    c_sofa: '<path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/><path d="M2 11a2 2 0 0 1 4 0v3h12v-3a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path d="M6 18v2M18 18v2"/>',
+    c_blocks: '<rect x="3" y="12" width="8" height="8" rx="1"/><rect x="13" y="12" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
+    c_palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6z"/>',
+    c_spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>',
+    c_box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     bag: '<path d="M5 8h14l-1.2 12.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>',
     sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -160,7 +173,7 @@
   }
   function avatarNode(p, cls) {
     const name = sellerTitle(p);
-    const el = h("div", { class: "avatar " + (cls || ""), style: "--c:" + (p && p.account_type === "business" ? "#3346c4" : "#2563eb") });
+    const el = h("div", { class: "avatar " + (cls || "") + (p && p.account_type === "business" ? " biz" : "") });
     const src = avatarSrc(p);
     if (src) {
       const img = h("img", { src, alt: "", referrerpolicy: "no-referrer", loading: "lazy" });
@@ -179,7 +192,7 @@
     return h("span", { class: "stars-line" },
       h("span", { class: "stars", "aria-label": "Рейтинг " + (avg || 0) + " из 5" },
         h("span", { class: "stars-bg" }, "★★★★★"), h("span", { class: "stars-fg", style: "width:" + pct + "%" }, "★★★★★")),
-      count ? h("b", null, String(Number(avg).toFixed(1))) : null,
+      count ? h("b", null, Number(avg).toFixed(1).replace(".", ",")) : null,
       h("small", null, count ? count + " " + plural(count, "отзыв", "отзыва", "отзывов") : "нет отзывов"),
       label ? h("small", { class: "muted" }, label) : null);
   }
@@ -233,6 +246,9 @@
   }
   function photoUrl(path) { return PHOTO_BASE + String(path).split("/").map(encodeURIComponent).join("/"); }
   function catOf(id) { return CAT.get(id) || OTHER; }
+  const CAT_ICO = { electronics: "c_phone", handmade: "c_scissors", bakery: "c_cake", print3d: "c_cube", sewing: "c_spool",
+    clothes: "c_shirt", home: "c_sofa", kids: "c_blocks", hobby: "c_palette", beauty: "c_spark", other: "c_box" };
+  function catIcon(c, cls) { return icon(CAT_ICO[c && c.id] || "c_box", cls); }
   function subName(catId, subId) {
     const c = CAT.get(catId);
     const s = c && (c.subs || []).find((x) => x[0] === subId);
@@ -244,6 +260,11 @@
     return o > p && o > 0 ? Math.round((1 - p / o) * 100) : 0;
   }
   function fmtMoney(v, cur) { return fmtNum(v) + " " + (CUR[cur] || cur); }
+  // Цена: число крупно, валюта мельче
+  function priceNode(it, cls) {
+    if (it.price === null || it.price === undefined || !isFinite(it.price)) return h("span", { class: cls + " soft" }, "Договорная");
+    return h("span", { class: cls + (discountOf(it) > 0 ? " sale" : "") }, fmtNum(it.price), h("small", null, CUR[it.currency] || it.currency));
+  }
   function clean(s, max) { return String(s || "").replace(/[%,()*\\:"'.]/g, " ").replace(/\s+/g, " ").trim().slice(0, max || 60); }
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -304,40 +325,37 @@
   function card(it) {
     const c = catOf(it.category);
     const photos = it.photos || [];
-    const media = h("div", { class: "card-media", style: "--c:" + c.color });
+    const media = h("div", { class: "card-media" });
     if (photos.length) {
       const img = h("img", { src: photoUrl(photos[0]), alt: "", loading: "lazy", decoding: "async" });
-      img.addEventListener("error", () => img.replaceWith(h("div", { class: "media-ph" }, c.icon)));
+      img.addEventListener("error", () => img.replaceWith(h("div", { class: "media-ph" }, catIcon(c))));
       media.append(img);
       if (photos.length > 1) media.append(h("span", { class: "media-count" }, icon("camera"), String(photos.length)));
     } else {
-      media.append(h("div", { class: "media-ph" }, c.icon));
+      media.append(h("div", { class: "media-ph" }, catIcon(c)));
     }
     const disc = discountOf(it);
-    const tags = [];
-    if (it.availability === "order") tags.push(h("span", { class: "tag tag-order" }, "На заказ"));
-    if (it.condition === "new") tags.push(h("span", { class: "tag tag-new" }, "Новое"));
-    if ((it.views || 0) >= 50) tags.push(h("span", { class: "tag tag-hit" }, "Хит"));
-    if (tags.length) media.append(h("div", { class: "card-tags" }, tags.slice(0, 2)));
+    const badge = disc > 0 ? h("span", { class: "flag sale" }, "−" + disc + "%")
+      : it.availability === "order" ? h("span", { class: "flag order" }, "На заказ")
+      : it.condition === "new" ? h("span", { class: "flag" }, "Новое") : null;
+    if (badge) media.append(badge);
     media.append(favButton(it.id));
 
     const biz = it.seller && it.seller.account_type === "business";
     return h("a", { class: "card reveal", href: "#/item/" + it.id },
       media,
       h("div", { class: "card-body" },
-        h("div", { class: "card-price-row" },
-          h("span", { class: "card-price" + (it.price === null ? " soft" : disc > 0 ? " sale" : "") }, fmtPrice(it)),
-          disc > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : "",
-          disc > 0 ? h("span", { class: "card-disc" }, "−" + disc + "%") : ""),
+        h("div", { class: "card-price-row" }, priceNode(it, "card-price"),
+          disc > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : null),
         h("div", { class: "card-title" }, it.title),
-        it.user_id ? h("div", { class: "card-rating", "data-uid": it.user_id }) : "",
-        biz ? h("div", { class: "card-seller" }, icon("shop"), h("span", null, sellerTitle(it.seller))) : "",
         h("div", { class: "card-meta" },
-          it.city ? h("span", null, icon("pin"), it.city) : "",
-          it.availability === "order" && it.make_days
-            ? h("span", null, icon("clock"), it.make_days + " " + plural(it.make_days, "день", "дня", "дней"))
-            : h("span", null, relDate(it.created_at))),
-        h("span", { class: "card-cta" }, icon("chat"), "Связаться")));
+          h("span", null, it.city || "Молдова"),
+          h("span", null, it.availability === "order" && it.make_days
+            ? "Срок " + it.make_days + " " + plural(it.make_days, "день", "дня", "дней")
+            : relDate(it.created_at))),
+        h("div", { class: "card-foot" },
+          biz ? h("span", { class: "card-seller" }, icon("shop"), h("span", null, sellerTitle(it.seller))) : null,
+          it.user_id ? h("span", { class: "card-rating", "data-uid": it.user_id }) : null)));
   }
 
   // Рейтинг продавцов на карточках: один запрос на все видимые карточки
@@ -355,7 +373,8 @@
         const r = map.get(e.dataset.uid);
         if (!r || !r.count) { e.remove(); return; }
         e.replaceChildren(h("span", { class: "star" }, "★"), Number(r.avg).toFixed(1).replace(".", ","),
-          h("small", null, "· " + r.count + " " + plural(r.count, "отзыв", "отзыва", "отзывов")));
+          h("small", null, "(" + r.count + ")"));
+        e.title = r.count + " " + plural(r.count, "отзыв", "отзыва", "отзывов") + " о продавце";
       });
     }, 60);
   }
@@ -364,9 +383,11 @@
       h("div", { class: "card-media sk" }),
       h("div", { class: "card-body" }, h("div", { class: "sk sk-line w40" }), h("div", { class: "sk sk-line" }), h("div", { class: "sk sk-line w60" }))));
   }
+  const STATE_ICO = { "😕": "alert", "🛍️": "bag", "🔍": "search", "🔎": "search", "🗑️": "trash", "🔐": "lock", "⛔": "lock",
+    "💬": "chat", "📭": "c_box", "💚": "heart", "🧭": "info", "⚠️": "alert" };
   function stateBox(emoji, title, text, action) {
     return h("div", { class: "state reveal" },
-      h("div", { class: "state-ico" }, emoji), h("h2", null, title), text ? h("p", null, text) : null, action || null);
+      h("div", { class: "state-ico" }, icon(STATE_ICO[emoji] || "info")), h("h2", null, title), text ? h("p", null, text) : null, action || null);
   }
   function errorState(msg, retry) {
     return stateBox("😕", "Не удалось загрузить", msg,
@@ -374,7 +395,7 @@
   }
   function section(title, body, more, cls) {
     return h("section", { class: "section " + (cls || "") },
-      h("div", { class: "section-head" }, h("h2", null, cls === "sec-hot" ? icon("fire", "hot-ic") : null, title), more || null), body);
+      h("div", { class: "section-head" }, h("h2", null, title), more || null), body);
   }
   function field(label, control, hint, cls) {
     return h("div", { class: "field " + (cls || "") },
@@ -412,14 +433,14 @@
       min: p.get("min") || "", max: p.get("max") || "",
       photo: p.get("photo") === "1", sort: p.get("sort") || "new",
       seller: p.get("seller") === "private" || p.get("seller") === "business" ? p.get("seller") : "",
-      sub: p.get("sub") || "",
+      sub: p.get("sub") || "", sale: p.get("sale") === "1",
       avail: p.get("avail") === "stock" || p.get("avail") === "order" ? p.get("avail") : ""
     };
   }
   function filtersHash(f) {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) {
-      if (k === "photo") { if (v) p.set("photo", "1"); }
+      if (k === "photo" || k === "sale") { if (v) p.set(k, "1"); }
       else if (v && !(k === "sort" && v === "new")) p.set(k, v);
     }
     const s = p.toString();
@@ -441,6 +462,7 @@
     if (f.min !== "" && isFinite(Number(f.min))) q = q.gte("price", Number(f.min));
     if (f.max !== "" && isFinite(Number(f.max))) q = q.lte("price", Number(f.max));
     if (f.photo) q = q.neq("photos", "{}");
+    if (f.sale) q = q.not("old_price", "is", null);
     if (f.sort === "cheap") q = q.order("price", { ascending: true, nullsFirst: false });
     else if (f.sort === "expensive") q = q.order("price", { ascending: false, nullsFirst: false });
     else if (f.sort === "popular") q = q.order("views", { ascending: false });
@@ -450,149 +472,120 @@
   /* ================= СТРАНИЦЫ ================= */
 
   /* ----- Главная ----- */
-  // Баннер-слайдер на главной (свайп, стрелки, автопрокрутка)
-  function promoSlider(slides) {
-    let cur = 0, paused = false;
-    const track = h("div", { class: "pm-track" }, slides.map((s, k) => h("a", { class: "pm-slide pm-s" + (k % 3), href: s.link },
-      h("div", { class: "pm-text" },
-        h("span", { class: "pm-kicker" }, s.kicker),
-        h(k === 0 ? "h1" : "h2", { class: "pm-title" }, s.title, " ", h("span", null, s.accent)),
-        h("p", null, s.text),
-        h("span", { class: "pm-btn" }, s.button, icon("right"))),
-      h("div", { class: "pm-art", "aria-hidden": "true" }, (s.icons || []).slice(0, 4).map((e) => h("span", null, e))))));
-    const dots = h("div", { class: "pm-dots" }, slides.map((_, k) =>
-      h("button", { type: "button", class: k ? "" : "on", "aria-label": "Слайд " + (k + 1), onclick: () => go(k) })));
-    function go(n) {
-      cur = (n + slides.length) % slides.length;
-      track.scrollTo({ left: cur * track.clientWidth, behavior: "smooth" });
-    }
-    track.addEventListener("scroll", () => {
-      const k = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-      cur = k;
-      Array.from(dots.children).forEach((d, j) => d.classList.toggle("on", j === k));
-    }, { passive: true });
-    const wrap = h("div", { class: "pm" }, track,
-      slides.length > 1 ? [
-        h("button", { type: "button", class: "pm-nav prev", "aria-label": "Назад", onclick: () => go(cur - 1) }, icon("left")),
-        h("button", { type: "button", class: "pm-nav next", "aria-label": "Вперёд", onclick: () => go(cur + 1) }, icon("right")),
-        dots] : "");
-    wrap.addEventListener("pointerenter", () => { paused = true; });
-    wrap.addEventListener("pointerleave", () => { paused = false; });
-    wrap.addEventListener("touchstart", () => { paused = true; setTimeout(() => { paused = false; }, 8000); }, { passive: true });
-    if (slides.length > 1) {
-      const timer = setInterval(() => {
-        if (!wrap.isConnected) { clearInterval(timer); return; }
-        if (!paused && !document.hidden) go(cur + 1);
-      }, 5500);
-    }
-    return wrap;
-  }
-
   function rail(items) { return h("div", { class: "rail" }, items.map(card)); }
 
-  function shopCard(p) {
-    const rate = h("span", { class: "shop-rate", "data-uid": p.id });
-    return h("a", { class: "shop-card reveal", href: "#/u/" + p.nickname },
-      avatarNode(p, "avatar-lg"),
-      h("b", null, sellerTitle(p)),
-      h("small", null, KIND[p.business_kind] || "Компания"),
-      rate);
+  function shopRow(p) {
+    return h("a", { class: "shop-row", href: "#/u/" + p.nickname },
+      avatarNode(p, "avatar-md"),
+      h("span", { class: "shop-name" }, h("b", null, sellerTitle(p)), h("small", null, KIND[p.business_kind] || "Компания")),
+      h("span", { class: "shop-city" }, p.city || ""),
+      h("span", { class: "shop-rate", "data-uid": p.id }),
+      icon("right", "shop-go"));
+  }
+  function freshRow(it) {
+    const photos = it.photos || [];
+    return h("a", { class: "fresh-row", href: "#/item/" + it.id },
+      h("span", { class: "fresh-thumb" }, photos.length ? h("img", { src: photoUrl(photos[0]), alt: "", loading: "lazy" }) : catIcon(catOf(it.category))),
+      h("span", { class: "fresh-title" }, it.title),
+      priceNode(it, "fresh-price"));
   }
 
   async function pageHome(alive) {
     document.title = C.SITE_NAME + " — электроника, ручная работа и выпечка в Молдове";
     const visibleCats = C.CATEGORIES.filter((c) => !c.hidden);
+    const more = (href, text) => h("a", { href, class: "link" }, text || "Смотреть все");
 
-    // 1. Баннеры: большой слайдер + две плитки
-    const promo = h("section", { class: "promo" },
-      promoSlider(C.BANNERS || []),
-      h("div", { class: "promo-side" },
-        h("a", { class: "promo-tile pt-order", href: "#/catalog?avail=order" },
-          h("b", null, "Сделано на заказ"), h("small", null, "Торты, 3D-печать, шитьё — к вашей дате"), h("span", { class: "pt-emoji" }, "🎂")),
-        h("a", { class: "promo-tile pt-sell", href: "#/new" },
-          h("b", null, "Продавайте бесплатно"), h("small", null, "Объявление за 2 минуты, без комиссий"), h("span", { class: "pt-emoji" }, "🚀"))));
+    // 1. Категории + приветственный блок
+    const cats = h("nav", { class: "home-cats", "aria-label": "Категории" },
+      h("h2", { class: "home-cats-title" }, "Категории"),
+      h("div", { class: "hc-list" }, visibleCats.map((c) => h("a", { class: "hc", href: "#/catalog?cat=" + c.id },
+        h("span", { class: "hc-ic" }, catIcon(c)), h("span", { class: "hc-name" }, c.name), h("span", { class: "hc-n", "data-cnt": c.id })))),
+      h("a", { class: "hc-all", href: "#/catalog" }, "Все товары"));
+    const fresh = h("div", { class: "fresh" }, Array.from({ length: 4 }, () => h("div", { class: "fresh-row" },
+      h("span", { class: "fresh-thumb sk" }), h("span", { class: "sk sk-line" }))));
+    const hero = h("section", { class: "hero" },
+      h("div", { class: "hero-text" },
+        h("h1", null, "Покупайте напрямую у мастеров и магазинов Молдовы"),
+        h("p", null, "Электроника, торты и выпечка на заказ, 3D-печать, шитьё и вещи ручной работы. Размещение бесплатное, с продавцом вы договариваетесь сами."),
+        h("div", { class: "hero-actions" },
+          h("a", { class: "btn btn-accent btn-lg", href: "#/new" }, icon("plus"), "Разместить объявление"),
+          h("a", { class: "btn btn-outline-light btn-lg", href: "#/catalog" }, "Открыть каталог"))),
+      h("div", { class: "hero-side" }, h("h2", null, "Только что добавили"), fresh));
 
-    // 2. Круглые категории
-    const rcats = h("section", { class: "rcats" }, visibleCats.map((c) =>
-      h("a", { class: "rcat", href: "#/catalog?cat=" + c.id, style: "--c:" + c.color },
-        h("span", { class: "rcat-ic" }, c.icon), h("span", { class: "rcat-name" }, c.name))));
+    // 2. Быстрые разделы
+    const shortcuts = h("nav", { class: "shortcuts", "aria-label": "Разделы" }, [
+      ["#/catalog?avail=order", "clock", "На заказ", "Торты, печать и шитьё к нужной дате"],
+      ["#/catalog?sale=1", "percent", "Со скидкой", "Продавец снизил цену"],
+      ["#/catalog?seller=business", "shop", "Магазины и мастерские", "Компании и производители"],
+      ["#/new", "tag", "Продать своё", "Объявление бесплатно"]
+    ].map(([href, ic, t, d]) => h("a", { class: "sc", href }, h("span", { class: "sc-ic" }, icon(ic)),
+      h("span", { class: "sc-text" }, h("b", null, t), h("small", null, d)))));
 
-    // 3. Блоки товаров
-    const sales = h("div", { class: "rail" }, skeletons(6));
-    const salesSec = section("Скидки дня", sales, h("a", { href: "#/catalog?sort=cheap", class: "link" }, "Все ", icon("right")), "sec-hot");
-    const shops = h("div", { class: "rail shops" });
-    const shopsSec = section("Магазины и мастера", shops);
-    const ordered = h("div", { class: "rail" }, skeletons(6));
-    const orderedSec = section("Сделано на заказ", ordered, h("a", { href: "#/catalog?avail=order", class: "link" }, "Все ", icon("right")));
-    const feed = h("div", { class: "grid" }, skeletons(12));
-    const moreBtn = h("button", { type: "button", class: "btn btn-ghost btn-lg" }, "Показать ещё");
-    const moreWrap = h("div", { class: "more-wrap", hidden: true }, moreBtn);
-    const feedSec = section("Популярное", h("div", null, feed, moreWrap), h("a", { href: "#/catalog?sort=popular", class: "link" }, "Каталог ", icon("right")));
+    // 3. Подборки
+    const newest = h("div", { class: "grid grid-5" }, skeletons(10));
+    const newestSec = section("Новые поступления", newest, more("#/catalog"));
+    const sales = h("div", { class: "rail" }, skeletons(5));
+    const salesSec = section("Со скидкой", sales, more("#/catalog?sale=1"));
+    const ordered = h("div", { class: "rail" }, skeletons(5));
+    const orderedSec = section("Сделано на заказ", ordered, more("#/catalog?avail=order"));
+    const shops = h("div", { class: "shop-list" });
+    const shopsSec = section("Магазины и мастерские", shops, more("#/catalog?seller=business", "Все товары магазинов"));
 
-    // 4. Доверие
-    const trust = h("section", { class: "trust" }, [
-      ["gift", "Бесплатно", "Без комиссий и платных пакетов"],
-      ["star", "Рейтинг продавцов", "Отзывы покупателей"],
-      ["shop", "Магазины и мастера", "Ручная работа и заказы"],
-      ["shield", "Без предоплаты", "Встречайтесь и проверяйте"]
-    ].map(([ic, t, d]) => h("div", { class: "trust-item" }, h("span", { class: "trust-ic" }, icon(ic)),
-      h("div", null, h("b", null, t), h("small", null, d)))));
-    const safety = h("div", { class: "safety reveal" },
-      h("div", { class: "safety-ic" }, icon("shield")),
-      h("div", null,
-        h("h3", null, "Безопасная сделка"),
-        h("p", null, C.SITE_NAME + " не занимается доставкой и не принимает оплату. Ссылки «получить деньги» или «оформить доставку» присылают мошенники. Не сообщайте данные карты и коды из SMS."),
-        h("a", { href: "#/rules", class: "link" }, "Правила и безопасность ", icon("right"))));
+    // 4. Как это работает
+    const col = (t, items, extra) => h("div", { class: "info-col" }, h("h3", null, t),
+      h("ol", null, items.map((x) => h("li", null, x))), extra || null);
+    const info = h("section", { class: "info-cols" },
+      col("Как купить", ["Найдите товар в каталоге или через поиск.", "Откройте объявление и нажмите «Показать контакт».",
+        "Договоритесь о встрече и проверьте товар до оплаты."]),
+      col("Как продать", ["Войдите через Google или по почте.", "Добавьте фото, цену и описание товара.",
+        "Отвечайте покупателям по телефону или в мессенджере."], h("a", { class: "link", href: "#/new" }, "Разместить объявление")),
+      col("Безопасность", [C.SITE_NAME + " не принимает оплату и не занимается доставкой.",
+        "Не переходите по ссылкам «получить деньги» или «оформить доставку».", "Никому не сообщайте данные карты и коды из SMS."],
+        h("a", { class: "link", href: "#/rules" }, "Правила и безопасность")));
 
-    view.append(promo, rcats, salesSec, orderedSec, shopsSec, feedSec, trust, safety);
+    view.append(h("div", { class: "home-top" }, cats, hero), shortcuts, newestSec, salesSec, orderedSec, shopsSec, info);
     reveal(view);
 
-    const [saleRes, ordRes, shopRes] = await Promise.all([
-      db.from("listings").select(LIST_SELECT).not("old_price", "is", null).order("created_at", { ascending: false }).limit(12),
-      db.from("listings").select(LIST_SELECT).eq("availability", "order").order("created_at", { ascending: false }).limit(12),
-      db.from("profiles").select(PROFILE_FIELDS).eq("account_type", "business").order("created_at", { ascending: false }).limit(12)
+    const [newRes, saleRes, ordRes, shopRes, catRes] = await Promise.all([
+      db.from("listings").select(LIST_SELECT).order("created_at", { ascending: false }).limit(10),
+      db.from("listings").select(LIST_SELECT).not("old_price", "is", null).order("created_at", { ascending: false }).limit(10),
+      db.from("listings").select(LIST_SELECT).eq("availability", "order").order("created_at", { ascending: false }).limit(10),
+      db.from("profiles").select(PROFILE_FIELDS).eq("account_type", "business").order("created_at", { ascending: false }).limit(8),
+      db.from("listings").select("category").limit(5000)
     ]);
     if (!alive()) return;
+    // Новые
+    if (newRes.error) newest.replaceChildren(errorState(newRes.error.message, () => router()));
+    else if (!newRes.data.length) {
+      newest.replaceChildren(stateBox("🛍️", "Объявлений пока нет", "Разместите первый товар — это бесплатно.",
+        h("a", { class: "btn btn-accent", href: "#/new" }, icon("plus"), "Разместить объявление")));
+    } else newest.replaceChildren(...newRes.data.map(card));
+    fresh.replaceChildren(...(newRes.data || []).slice(0, 4).map(freshRow));
+    if (!fresh.children.length) fresh.closest(".hero-side").remove();
     if (saleRes.error || !saleRes.data.length) salesSec.remove(); else sales.replaceChildren(...saleRes.data.map(card));
     if (ordRes.error || !ordRes.data.length) orderedSec.remove(); else ordered.replaceChildren(...ordRes.data.map(card));
-    reveal(view);
+    // Счётчики категорий
+    if (!catRes.error && catRes.data) {
+      const n = new Map();
+      catRes.data.forEach((r) => n.set(r.category, (n.get(r.category) || 0) + 1));
+      $$(".hc-n", cats).forEach((el) => { const k = n.get(el.dataset.cnt) || 0; el.textContent = k ? String(k) : ""; });
+    }
+    // Магазины
     if (shopRes.error || !shopRes.data || !shopRes.data.length) shopsSec.remove();
     else {
-      shops.replaceChildren(...shopRes.data.map(shopCard));
+      shops.replaceChildren(...shopRes.data.map(shopRow));
       const ids = shopRes.data.map((p) => p.id);
       db.from("rating_summary").select("target_id,avg,count").eq("role", "seller").in("target_id", ids).then(({ data }) => {
         const m = new Map((data || []).map((r) => [r.target_id, r]));
         $$(".shop-rate", shops).forEach((el) => {
           const r = m.get(el.dataset.uid);
-          el.replaceChildren(r && r.count ? h("span", null, "★ " + Number(r.avg).toFixed(1).replace(".", ",") + " · " + r.count + " " + plural(r.count, "отзыв", "отзыва", "отзывов")) : h("span", { class: "muted" }, "Новый продавец"));
+          el.replaceChildren(...(r && r.count
+            ? [h("span", { class: "star" }, "★"), Number(r.avg).toFixed(1).replace(".", ","), h("small", null, "(" + r.count + ")")]
+            : [h("small", null, "Нет отзывов")]));
         });
       });
     }
     reveal(view);
-
-    // Лента «Популярное» с подгрузкой
-    let page = 0;
-    const SIZE = 24;
-    async function loadFeed() {
-      moreBtn.disabled = true;
-      const from = page * SIZE;
-      const { data, error, count } = await db.from("listings").select(LIST_SELECT, { count: "exact" })
-        .order("views", { ascending: false }).order("created_at", { ascending: false }).range(from, from + SIZE - 1);
-      if (!alive()) return;
-      moreBtn.disabled = false;
-      if (error) { if (!page) feed.replaceChildren(errorState(error.message, () => router())); return; }
-      if (!page) feed.replaceChildren();
-      data.forEach((it) => feed.append(card(it)));
-      page++;
-      if (!feed.children.length) {
-        feed.replaceChildren(stateBox("🛍️", "Пока пусто", "Станьте первым, кто разместит товар!",
-          h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление")));
-      }
-      moreWrap.hidden = page * SIZE >= (count || 0);
-      reveal(feed);
-    }
-    moreBtn.addEventListener("click", loadFeed);
-    await loadFeed();
   }
 
   /* ----- Каталог ----- */
@@ -602,7 +595,8 @@
     const cat = f.cat ? catOf(f.cat) : null;
     const sub = cat ? subName(f.cat, f.sub) : "";
     if (!sub) f.sub = "";
-    const title = f.q ? "Поиск: «" + f.q + "»" : sub ? sub : cat ? cat.name : f.avail === "order" ? "Товары на заказ" : "Все товары";
+    const title = f.q ? "Поиск: «" + f.q + "»" : sub ? sub : cat ? cat.name : f.avail === "order" ? "Товары на заказ"
+      : f.sale ? "Товары со скидкой" : f.seller === "business" ? "Товары магазинов и мастерских" : "Все товары";
     document.title = f.q ? "«" + f.q + "» — поиск | " + C.SITE_NAME
       : sub ? sub + " — " + cat.name + " | " + C.SITE_NAME
       : cat ? cat.name + " в Молдове: купить, продать — " + C.SITE_NAME
@@ -611,7 +605,7 @@
     // Форма фильтров
     const priceMin = h("input", { name: "min", type: "number", min: "0", inputmode: "decimal", placeholder: "от", value: f.min, "aria-label": "Цена от" });
     const priceMax = h("input", { name: "max", type: "number", min: "0", inputmode: "decimal", placeholder: "до", value: f.max, "aria-label": "Цена до" });
-    const catSel = selectEl("cat", [["", "Все категории"]].concat(C.CATEGORIES.map((c) => [c.id, c.icon + " " + c.name])), f.cat, "Категория");
+    const catSel = selectEl("cat", [["", "Все категории"]].concat(C.CATEGORIES.map((c) => [c.id, c.name])), f.cat, "Категория");
     const subSel = h("select", { name: "sub", "aria-label": "Подкатегория" });
     const subField = field("Подкатегория", subSel);
     const fillSubs = () => {
@@ -632,7 +626,9 @@
       field("Город", h("input", { name: "city", list: "cityList", placeholder: "Любой", value: f.city, "aria-label": "Город" })),
       field("Состояние", seg("cond", [["", "Любое"], ["new", "Новое"], ["used", "Б/у"]], f.cond)),
       field("Продавец", seg("seller", [["", "Любой"], ["private", "Частные"], ["business", "Компании"]], f.seller)),
-      h("label", { class: "check" }, h("input", { type: "checkbox", name: "photo", checked: f.photo }), h("span", null, "Только с фото")),
+      h("div", { class: "field" },
+        h("label", { class: "check" }, h("input", { type: "checkbox", name: "photo", checked: f.photo }), h("span", null, "Только с фото")),
+        h("label", { class: "check" }, h("input", { type: "checkbox", name: "sale", checked: f.sale }), h("span", null, "Только со скидкой"))),
       h("div", { class: "filters-actions" },
         h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Показать"),
         h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: () => { location.hash = filtersHash({ q: f.q, sort: f.sort }); } }, "Сбросить")));
@@ -643,7 +639,7 @@
         q: f.q, sort: f.sort,
         cat: fd.get("cat") || "", sub: fd.get("sub") || "", avail: fd.get("avail") || "",
         cur: fd.get("cur") || "", city: String(fd.get("city") || "").trim(),
-        cond: fd.get("cond") || "", min: fd.get("min") || "", max: fd.get("max") || "", photo: fd.get("photo") === "on",
+        cond: fd.get("cond") || "", min: fd.get("min") || "", max: fd.get("max") || "", photo: fd.get("photo") === "on", sale: fd.get("sale") === "on",
         seller: fd.get("seller") || ""
       });
     });
@@ -663,12 +659,13 @@
     if (f.city) chips.push(["city", f.city]);
     if (f.cond) chips.push(["cond", f.cond === "new" ? "Новое" : "Б/у"]);
     if (f.photo) chips.push(["photo", "С фото"]);
+    if (f.sale) chips.push(["sale", "Со скидкой"]);
     if (f.seller) chips.push(["seller", f.seller === "business" ? "Компании и магазины" : "Частные лица"]);
     const activeCount = chips.filter((c) => c[0] !== "q").length;
-    const chipRow = chips.length ? h("div", { class: "chips" }, chips.map(([key, label]) =>
+    const chipRow = chips.length ? h("div", { class: "chips" }, h("span", { class: "chips-label" }, "Выбрано:"), chips.map(([key, label]) =>
       h("button", { type: "button", class: "chip", onclick: () => {
         const nf = Object.assign({}, f);
-        if (key === "price") { nf.min = ""; nf.max = ""; } else nf[key] = key === "photo" ? false : "";
+        if (key === "price") { nf.min = ""; nf.max = ""; } else nf[key] = key === "photo" || key === "sale" ? false : "";
         if (key === "cat") nf.sub = "";
         location.hash = filtersHash(nf);
       } }, label, icon("close")))) : null;
@@ -676,11 +673,12 @@
     // Панель инструментов
     let mode = store.get("viewMode", "grid");
     const grid = h("div", { class: "grid" + (mode === "list" ? " list" : "") });
-    const countEl = h("span", { class: "muted" }, "Загрузка…");
-    // Сортировка вкладками, как на маркетплейсах
-    const SORT_TABS = [["popular", "Популярные"], ["new", "Новые"], ["cheap", "Дешевле"], ["expensive", "Дороже"]];
-    const sortSel = h("div", { class: "sort-tabs", role: "tablist" }, SORT_TABS.map(([v, l]) =>
-      h("a", { href: filtersHash(Object.assign({}, f, { sort: v })), class: "sort-tab" + (f.sort === v ? " on" : ""), role: "tab" }, l)));
+    const countEl = h("span", { class: "page-count" }, "Загрузка…");
+    // Сортировка выпадающим списком
+    const SORT_OPTS = [["new", "Сначала новые"], ["popular", "Популярные"], ["cheap", "Сначала дешевле"], ["expensive", "Сначала дороже"]];
+    const sortSelect = selectEl("sort", SORT_OPTS, f.sort, "Сортировка");
+    sortSelect.addEventListener("change", () => { location.hash = filtersHash(Object.assign({}, f, { sort: sortSelect.value })); });
+    const sortSel = h("label", { class: "sort" }, h("span", null, "Сортировка"), sortSelect);
     const modeBtns = ["grid", "list"].map((md) => h("button", {
       type: "button", class: "icon-btn" + (mode === md ? " active" : ""), "aria-label": md === "grid" ? "Плиткой" : "Списком",
       onclick: (e) => {
@@ -693,28 +691,29 @@
     const moreBtn = h("button", { type: "button", class: "btn btn-ghost btn-lg" }, "Показать ещё");
     const moreWrap = h("div", { class: "more-wrap", hidden: true }, moreBtn);
 
-    // Быстрые категории
-    // Быстрый выбор: внутри категории — подкатегории, иначе — категории
+    // Вкладки: внутри категории — подкатегории, иначе — категории
+    const tab = (href, label, on) => h("a", { href, class: "subnav-a" + (on ? " on" : "") }, label);
     const quick = cat && (cat.subs || []).length
-      ? h("div", { class: "quick-cats" },
-          h("a", { href: filtersHash(Object.assign({}, f, { cat: "", sub: "" })), class: "qcat back" }, icon("left"), "Все категории"),
-          h("a", { href: filtersHash(Object.assign({}, f, { sub: "" })), class: "qcat" + (!f.sub ? " active" : "") }, "Все: " + cat.name),
-          cat.subs.map(([v, l]) => h("a", { href: filtersHash(Object.assign({}, f, { sub: v })), class: "qcat" + (f.sub === v ? " active" : "") }, l)))
-      : h("div", { class: "quick-cats" },
-          h("a", { href: filtersHash(Object.assign({}, f, { cat: "", sub: "" })), class: "qcat" + (!f.cat ? " active" : "") }, "Все"),
-          C.CATEGORIES.map((c) => h("a", { href: filtersHash(Object.assign({}, f, { cat: c.id, sub: "" })), class: "qcat" + (f.cat === c.id ? " active" : "") }, c.icon + " " + c.name)));
+      ? h("nav", { class: "subnav", "aria-label": "Подкатегории" },
+          tab(filtersHash(Object.assign({}, f, { sub: "" })), "Все", !f.sub),
+          cat.subs.map(([v, l]) => tab(filtersHash(Object.assign({}, f, { sub: v })), l, f.sub === v)))
+      : cat ? null
+      : h("nav", { class: "subnav", "aria-label": "Категории" },
+          tab(filtersHash(Object.assign({}, f, { cat: "", sub: "" })), "Все", !f.cat),
+          C.CATEGORIES.filter((c) => !c.hidden).map((c) => tab(filtersHash(Object.assign({}, f, { cat: c.id, sub: "" })), c.name, false)));
 
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"),
-        sub ? [h("a", { href: filtersHash({ cat: f.cat }) }, cat.name), icon("right")] : null,
-        h("span", null, title)),
+        h("a", { href: "#/catalog" }, "Каталог"),
+        cat ? [icon("right"), sub ? h("a", { href: filtersHash({ cat: f.cat }) }, cat.name) : h("span", null, cat.name)] : null,
+        sub ? [icon("right"), h("span", null, sub)] : null),
       h("div", { class: "page-head" }, h("h1", null, title), countEl),
       quick,
       h("div", { class: "catalog-layout" }, panel,
         h("div", { class: "catalog-main" },
           h("div", { class: "toolbar" }, filterBtn, sortSel, h("div", { class: "mode" }, modeBtns)),
           chipRow, grid, moreWrap)));
-    const activeQuick = $(".qcat.active", quick);
+    const activeQuick = quick && $(".subnav-a.on", quick);
     if (activeQuick && activeQuick.scrollIntoView) activeQuick.scrollIntoView({ block: "nearest", inline: "center" });
 
     let page = 0, loaded = 0;
@@ -751,7 +750,7 @@
   function gallery(photos, c) {
     if (!photos.length) {
       return h("div", { class: "gallery" }, h("div", { class: "g-main g-empty", style: "--c:" + c.color },
-        h("div", { class: "media-ph big" }, c.icon), h("span", null, "Продавец не добавил фото")));
+        h("div", { class: "media-ph big" }, catIcon(c)), h("span", null, "Продавец не добавил фото")));
     }
     let cur = 0;
     const track = h("div", { class: "g-track" }, photos.map((p, i) => h("div", { class: "g-slide" },
@@ -846,7 +845,7 @@
     // Контакт не приходит вместе с объявлением: база отдаёт его отдельно и только тем, кому разрешено
     const contactBox = h("div", { class: "contact-box" });
     const membersOnly = it.contact_visibility === "members";
-    const showBtn = h("button", { type: "button", class: "btn btn-primary btn-block btn-lg show-contact" },
+    const showBtn = h("button", { type: "button", class: "btn btn-accent btn-block btn-lg show-contact" },
       icon("phone"), h("span", null, "Показать контакт",
         h("small", null, membersOnly ? "Только для зарегистрированных" : "Телефон или мессенджер")));
     showBtn.addEventListener("click", async () => {
@@ -865,7 +864,7 @@
     contactBox.append(showBtn);
 
     const specs = [
-      ["Категория", c.icon + " " + c.name + (subName(it.category, it.subcategory) ? " → " + subName(it.category, it.subcategory) : "")],
+      ["Категория", c.name + (subName(it.category, it.subcategory) ? " / " + subName(it.category, it.subcategory) : "")],
       ["Наличие", it.availability === "order" ? "На заказ" + (it.make_days ? ", изготовление " + it.make_days + " " + plural(it.make_days, "день", "дня", "дней") : "") : "В наличии"],
       ["Состояние", it.condition === "new" ? "Новое" : it.condition === "used" ? "Б/у" : "Не указано"]
     ];
@@ -889,54 +888,55 @@
 
     const layout = h("div", { class: "item-layout" },
       h("div", { class: "item-gallery" }, gallery(photos, c)),
+      h("div", { class: "item-head" },
+        h("h1", { class: "item-title" }, it.title),
+        h("div", { class: "item-meta" },
+          it.city ? h("span", null, icon("pin"), it.city) : null,
+          h("span", null, icon("clock"), relDate(it.created_at)),
+          h("span", null, icon("eye"), views + " " + plural(views, "просмотр", "просмотра", "просмотров")),
+          h("span", null, "№ " + it.id))),
       h("aside", { class: "item-side" },
         ownerBar,
         h("div", { class: "panel buy-panel" },
           h("div", { class: "item-price-row" },
-            h("div", { class: "item-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
+            priceNode(it, "item-price"),
             disc > 0 ? h("s", { class: "item-old" }, fmtMoney(it.old_price, it.currency)) : null,
-            disc > 0 ? h("span", { class: "tag tag-sale" }, "−" + disc + "%") : null),
-          h("h1", { class: "item-title" }, it.title),
-          h("div", { class: "item-meta" },
-            it.city ? h("span", null, icon("pin"), it.city) : null,
-            h("span", null, icon("clock"), relDate(it.created_at)),
-            h("span", null, icon("eye"), views + " " + plural(views, "просмотр", "просмотра", "просмотров"))),
+            disc > 0 ? h("span", { class: "flag sale" }, "−" + disc + "%") : null),
           h("div", { class: "item-tags" },
-            it.availability === "order" ? h("span", { class: "tag tag-order" }, "На заказ" + (it.make_days ? " · " + it.make_days + " " + plural(it.make_days, "день", "дня", "дней") : "")) : h("span", { class: "tag tag-stock" }, "В наличии"),
-            it.condition ? h("span", { class: "tag " + (it.condition === "new" ? "tag-new" : "") }, it.condition === "new" ? "Новое" : "Б/у") : null),
+            it.availability === "order" ? h("span", { class: "tag tag-order" }, "На заказ" + (it.make_days ? ", " + it.make_days + " " + plural(it.make_days, "день", "дня", "дней") : "")) : h("span", { class: "tag tag-stock" }, "В наличии"),
+            it.condition ? h("span", { class: "tag" }, it.condition === "new" ? "Новое" : "Б/у") : null),
           contactBox,
           h("div", { class: "row-actions" },
             favButton(it.id, true),
             h("button", { type: "button", class: "btn btn-ghost", onclick: () => share(it) }, icon("share"), "Поделиться"))),
         h("div", { class: "panel seller-card" },
           h(sellerLink ? "a" : "div", { class: "seller", href: sellerLink },
-            avatarNode(seller),
+            avatarNode(seller, "avatar-md"),
             h("div", { class: "seller-info" },
               h("b", null, seller ? sellerTitle(seller) : (it.seller_name || "Продавец")),
-              seller ? h("small", { class: "muted" }, "@" + seller.nickname) : null,
-              badgeNode(seller)),
+              h("span", { class: "seller-sub" }, seller ? "@" + seller.nickname : null, badgeNode(seller))),
             sellerLink ? icon("right", "seller-go") : null),
           ratingSlot,
           seller ? h("small", { class: "muted" }, "На сайте с " + new Date(seller.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" })) : null,
           sellerLink ? h("a", { class: "btn btn-ghost btn-block", href: sellerLink }, seller.account_type === "business" ? "Все товары магазина" : "Все объявления продавца") : null),
-        h("div", { class: "panel tip" }, icon("shield"),
-          h("p", null, h("b", null, "Безопасная сделка. "), "Встречайтесь лично и проверяйте товар до оплаты. " + C.SITE_NAME +
-            " не занимается доставкой и не принимает оплату: ссылки «получить деньги» или «оформить доставку» присылают мошенники. Никому не сообщайте CVV и коды из SMS.")),
+        h("div", { class: "tip" }, icon("shield"),
+          h("p", null, h("b", null, "Без предоплаты. "), "Встречайтесь лично и проверяйте товар до оплаты. " + C.SITE_NAME +
+            " не занимается доставкой и не принимает оплату: ссылки «получить деньги» или «оформить доставку» присылают мошенники.")),
         h("button", { type: "button", class: "link report-link", onclick: () => openReport(it.id) }, icon("flag"), "Пожаловаться на объявление")),
       h("div", { class: "item-details" },
-        h("section", { class: "panel" }, h("h2", null, "Описание"),
+        h("section", { class: "item-sec" }, h("h2", null, "Описание"),
           it.description ? h("p", { class: "desc" }, it.description) : h("p", { class: "muted" }, "Продавец не добавил описание.")),
-        h("section", { class: "panel" }, h("h2", null, "Характеристики"),
-          h("dl", { class: "specs" }, specs.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
+        h("section", { class: "item-sec" }, h("h2", null, "Характеристики"),
+          h("dl", { class: "specs" }, specs.map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v)))))));
 
-    const similar = h("div", { class: "grid" }, skeletons(4));
+    const similar = h("div", { class: "grid grid-5" }, skeletons(5));
     view.replaceChildren(
       h("nav", { class: "crumbs" },
         h("a", { href: "#/" }, "Главная"), icon("right"),
-        h("a", { href: "#/catalog?cat=" + c.id }, c.name), icon("right"),
-        h("span", null, it.title)),
+        h("a", { href: "#/catalog?cat=" + c.id }, c.name),
+        subName(it.category, it.subcategory) ? [icon("right"), h("a", { href: "#/catalog?cat=" + c.id + "&sub=" + it.subcategory }, subName(it.category, it.subcategory))] : null),
       layout,
-      section("Похожие объявления", similar, h("a", { href: "#/catalog?cat=" + c.id, class: "link" }, "Все в категории ", icon("right"))));
+      section("Похожие объявления", similar, h("a", { href: "#/catalog?cat=" + c.id, class: "link" }, "Все в категории")));
     reveal(view);
 
     if (seller) {
@@ -946,7 +946,7 @@
       });
     }
     const { data: sim, error: simErr } = await db.from("listings").select(LIST_SELECT)
-      .eq("category", it.category).neq("id", it.id).order("created_at", { ascending: false }).limit(4);
+      .eq("category", it.category).neq("id", it.id).order("created_at", { ascending: false }).limit(5);
     if (!alive()) return;
     if (simErr || !sim || !sim.length) { similar.closest(".section").remove(); return; }
     similar.replaceChildren(...sim.map(card));
@@ -1037,7 +1037,9 @@
           } }, icon("close")))),
         items.length < C.MAX_PHOTOS ? h("button", { type: "button", class: "ph-add", onclick: () => fileInput.click() },
           icon("camera"), h("span", null, items.length ? "Ещё фото" : "Добавить фото"), h("small", null, items.length + " / " + C.MAX_PHOTOS)) : "");
+      paintPreview();
     }
+    let paintPreview = () => {};
     fileInput.addEventListener("change", () => { addFiles(fileInput.files); fileInput.value = ""; });
     photoGrid.addEventListener("dragover", (e) => { e.preventDefault(); photoGrid.classList.add("drag"); });
     photoGrid.addEventListener("dragleave", () => photoGrid.classList.remove("drag"));
@@ -1049,7 +1051,7 @@
     const titleTips = h("div", { class: "title-tips" });
     const catPick = h("div", { class: "cat-pick" }, C.CATEGORIES.map((c) => h("label", { class: "cat-opt", style: "--c:" + c.color },
       h("input", { type: "radio", name: "category", value: c.id, checked: init.category === c.id }),
-      h("span", null, h("b", null, c.icon), c.name))));
+      h("span", null, h("b", null, catIcon(c)), c.name))));
     const subSel = h("select", { name: "subcategory", "aria-label": "Подкатегория" });
     const subField = field("Подкатегория", subSel);
     const attrsBox = h("div", { class: "attrs-grid" });
@@ -1114,9 +1116,9 @@
 
     const errBox = h("div", { class: "form-error", role: "alert" });
     const progress = h("div", { class: "progress", hidden: true }, h("div", { class: "progress-bar" }), h("span", null, ""));
-    const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, icon("check"), isEdit ? "Сохранить изменения" : "Опубликовать");
+    const submitBtn = h("button", { type: "submit", class: "btn btn-accent btn-lg btn-block" }, isEdit ? "Сохранить изменения" : "Опубликовать объявление");
 
-    const step = (n, t, ...body) => h("section", { class: "panel form-step reveal" },
+    const step = (n, t, ...body) => h("section", { class: "form-step reveal" },
       h("h2", null, h("span", { class: "step-badge" }, String(n)), t), ...body);
 
     const form = h("form", { class: "new-form", novalidate: true },
@@ -1150,6 +1152,37 @@
     $(".field.with-counter", form).append(counter(title, 60));
     paintCategory(); paintTips(); syncAvail();
     desc.after(counter(desc, 2000));
+
+    // Предпросмотр карточки: так объявление увидят в каталоге
+    const preview = h("div", { class: "preview-slot", "aria-hidden": "true" });
+    paintPreview = () => {
+      const fd = new FormData(form);
+      const pr = price.value.trim() === "" || negotiable.checked ? null : Number(price.value.replace(",", "."));
+      const op = oldPrice.value.trim() === "" ? null : Number(oldPrice.value.replace(",", "."));
+      const el = card({
+        id: 0, title: title.value.trim() || "Название товара", price: isFinite(pr) ? pr : null, old_price: isFinite(op) ? op : null,
+        currency: String(fd.get("currency") || "MDL"), category: String(fd.get("category") || "other"),
+        availability: fd.get("availability") === "order" ? "order" : "stock", make_days: Number(makeDays.value) || null,
+        condition: fd.get("condition") || null, city: city.value.trim(), created_at: new Date().toISOString(),
+        photos: [], seller: myProfile, user_id: null
+      });
+      el.removeAttribute("href");
+      el.classList.add("in");
+      $$("button", el).forEach((b) => { b.disabled = true; b.tabIndex = -1; });
+      if (items.length) { const ph = $(".media-ph", el); if (ph) ph.replaceWith(h("img", { src: items[0].url, alt: "" })); }
+      preview.replaceChildren(el);
+    };
+    form.addEventListener("input", () => paintPreview());
+    form.addEventListener("change", () => paintPreview());
+    paintPreview();
+    const aside = h("aside", { class: "form-aside" },
+      h("div", { class: "aside-box" }, h("h3", null, "Так объявление увидят в каталоге"), preview),
+      h("div", { class: "aside-box" }, h("h3", null, "Чтобы продать быстрее"),
+        h("ul", { class: "ticks" },
+          h("li", null, "Снимайте при дневном свете, на однотонном фоне."),
+          h("li", null, "В названии укажите модель, размер или материал."),
+          h("li", null, "Опишите состояние честно, с дефектами."),
+          h("li", null, "Для товаров на заказ укажите срок изготовления."))));
 
     // Черновик (только для нового объявления)
     if (!isEdit) {
@@ -1277,14 +1310,14 @@
         fail((isEdit ? "Не удалось сохранить: " : "Не удалось опубликовать: ") + err.message);
       }
     });
-    return form;
+    return h("div", { class: "form-layout" }, form, aside);
   }
 
   async function pageNew() {
     document.title = "Новое объявление — " + C.SITE_NAME;
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Новое объявление")),
-      h("div", { class: "page-head" }, h("h1", null, "Новое объявление"), h("span", { class: "muted" }, "Бесплатно")));
+      h("div", { class: "page-head" }, h("h1", null, "Новое объявление"), h("span", { class: "page-count" }, "Размещение бесплатное")));
     if (!user()) {
       view.append(loginPrompt("Войдите, чтобы подать объявление",
         "С аккаунтом вы сможете редактировать и удалять свои объявления в личном кабинете.", "new"));
@@ -1525,7 +1558,7 @@
 
     view.append(h("div", { class: "auth-wrap" },
       h("div", { class: "auth-side" },
-        h("div", { class: "auth-art", "aria-hidden": "true" }, C.CATEGORIES.slice(0, 4).map((c) => h("span", { style: "--c:" + c.color }, c.icon))),
+        h("div", { class: "auth-art", "aria-hidden": "true" }, h("span", { class: "auth-mark" }, icon("tag"))),
         h("h2", null, "Ваш личный кабинет"),
         h("ul", { class: "auth-perks" },
           h("li", null, icon("check"), "Все ваши объявления в одном месте"),
@@ -1640,22 +1673,23 @@
   function myRow(it, onDeleted) {
     const c = catOf(it.category);
     const photos = it.photos || [];
-    const thumb = h("a", { class: "my-thumb", href: "#/item/" + it.id, style: "--c:" + c.color },
-      photos.length ? h("img", { src: photoUrl(photos[0]), alt: "", loading: "lazy" }) : h("span", null, c.icon));
+    const thumb = h("a", { class: "my-thumb", href: "#/item/" + it.id, tabindex: "-1", "aria-hidden": "true" },
+      photos.length ? h("img", { src: photoUrl(photos[0]), alt: "", loading: "lazy" }) : catIcon(c));
     const row = h("div", { class: "my-row reveal" },
       thumb,
       h("div", { class: "my-info" },
         h("a", { class: "my-title", href: "#/item/" + it.id }, it.title),
-        h("div", { class: "my-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
-        h("div", { class: "card-meta" },
-          h("span", null, icon("eye"), String(it.views || 0)),
-          h("span", null, icon("clock"), relDate(it.created_at)),
-          it.city ? h("span", null, icon("pin"), it.city) : null)),
+        h("div", { class: "my-meta" },
+          h("span", null, c.name),
+          h("span", null, relDate(it.created_at)),
+          it.city ? h("span", null, it.city) : null)),
+      priceNode(it, "my-price"),
+      h("div", { class: "my-views", title: "Просмотры" }, icon("eye"), String(it.views || 0)),
       h("div", { class: "my-actions" },
-        h("a", { class: "btn btn-ghost btn-sm", href: "#/edit/" + it.id }, icon("pencil"), h("span", null, "Изменить")),
-        h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => confirmDelete(it, () => {
+        h("a", { class: "btn btn-ghost btn-sm", href: "#/edit/" + it.id, "aria-label": "Изменить", title: "Изменить" }, icon("pencil"), h("span", null, "Изменить")),
+        h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", "aria-label": "Удалить", title: "Удалить", onclick: () => confirmDelete(it, () => {
           row.classList.add("removing");
-          setTimeout(() => { row.remove(); if (onDeleted) onDeleted(it); }, 300);
+          setTimeout(() => { row.remove(); if (onDeleted) onDeleted(it); }, 250);
         }) }, icon("trash"), h("span", null, "Удалить"))));
     return row;
   }
@@ -1838,7 +1872,7 @@
     document.title = "Завершение регистрации — " + C.SITE_NAME;
     view.append(h("div", { class: "welcome" },
       h("div", { class: "welcome-head reveal" },
-        h("div", { class: "welcome-ic" }, "👋"),
+        h("div", { class: "welcome-ic" }, icon("user")),
         h("h1", null, "Почти готово!"),
         h("p", { class: "muted" }, "Выберите тип аккаунта и заполните профиль. Его увидят покупатели на ваших объявлениях.")),
       h("div", { class: "panel reveal" }, profileForm({
@@ -1983,7 +2017,6 @@
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, sellerTitle(p))),
       h("section", { class: "profile-hero reveal" + (isBiz ? " biz" : "") },
-        h("div", { class: "profile-cover" }),
         h("div", { class: "profile-main" },
           avatarNode(p, "avatar-xl"),
           h("div", { class: "profile-who" },
@@ -2011,7 +2044,7 @@
     goodsTab.textContent = (isBiz ? "Товары" : "Объявления") + " (" + items.length + ")";
     goods.replaceChildren(...(items.length ? items.map(card)
       : [stateBox("📭", "Пока нет объявлений", isMe ? "Разместите первое объявление." : "Загляните позже.",
-          isMe ? h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление") : null)]));
+          isMe ? h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Разместить объявление") : null)]));
     reveal(goods);
   }
 
@@ -2052,38 +2085,43 @@
       avBtn.disabled = false; avatarWrap.classList.remove("loading");
     });
 
-    const statCount = h("b", null, "…"), statViews = h("b", null, "…"), statRating = h("b", null, "…");
-    const head = h("section", { class: "acc-head reveal" },
-      avatarWrap,
-      h("div", { class: "acc-who" },
-        h("h1", null, sellerTitle(p)),
-        h("div", { class: "profile-sub" }, h("span", { class: "muted" }, "@" + p.nickname), badgeNode(p)),
-        h("a", { class: "link", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница глазами покупателей")),
-      h("div", { class: "acc-stats" },
-        h("div", null, statCount, h("small", null, "объявлений")),
-        h("div", null, statViews, h("small", null, "просмотров")),
-        h("a", { href: "#/u/" + p.nickname }, statRating, h("small", null, "рейтинг"))));
-
-    const tabBar = h("div", { class: "ptabs" }, Object.entries(tabs).map(([k, label]) =>
-      h("button", { type: "button", class: "ptab" + (k === tab ? " on" : ""), onclick: () => { if (k !== tab) rerender(k); } }, label)));
+    const statCount = h("dd", null, "…"), statViews = h("dd", null, "…"), statRating = h("dd", null, "…");
+    const TAB_ICO = { listings: "list", profile: "user", security: "shield" };
+    const aside = h("aside", { class: "acc-aside" },
+      h("div", { class: "acc-card" },
+        avatarWrap,
+        h("div", { class: "acc-who" },
+          h("b", { class: "acc-name" }, sellerTitle(p)),
+          h("span", { class: "acc-sub" }, "@" + p.nickname),
+          badgeNode(p))),
+      h("dl", { class: "acc-stats" },
+        h("div", null, h("dt", null, "Объявлений"), statCount),
+        h("div", null, h("dt", null, "Просмотров"), statViews),
+        h("div", null, h("dt", null, "Рейтинг"), statRating)),
+      h("nav", { class: "acc-nav", "aria-label": "Разделы кабинета" },
+        Object.entries(tabs).map(([k, label]) => h("button", { type: "button", class: "acc-tab" + (k === tab ? " on" : ""),
+          "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab) rerender(k); } }, icon(TAB_ICO[k]), label)),
+        h("a", { class: "acc-tab", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница"),
+        h("button", { type: "button", class: "acc-tab out", onclick: logout }, icon("logout"), "Выйти")));
+    const content = h("div", { class: "acc-content" });
+    const titles = { listings: "Мои объявления", profile: "Профиль", security: "Вход и безопасность" };
+    content.append(h("div", { class: "acc-title" }, h("h1", null, titles[tab]),
+      tab === "listings" ? h("a", { class: "btn btn-accent", href: "#/new" }, icon("plus"), "Разместить") : null));
 
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
-      head, tabBar);
+      h("div", { class: "acc-layout" }, aside, content));
 
     loadRatings(u.id).then((r) => {
       if (!alive()) return;
-      statRating.textContent = r.seller.count ? r.seller.avg.toFixed(1) + " ★" : "—";
+      statRating.textContent = r.seller.count ? r.seller.avg.toFixed(1).replace(".", ",") + " из 5" : "нет отзывов";
     });
 
     /* --- Вкладка «Объявления» --- */
     if (tab === "listings") {
       const list = h("div", { class: "my-list" }, Array.from({ length: 3 }, () => h("div", { class: "my-row" },
         h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
-      view.append(h("section", { class: "acc-section" },
-        h("div", { class: "section-head" }, h("h2", null, "Мои объявления"),
-          h("a", { class: "btn btn-primary btn-sm", href: "#/new" }, icon("plus"), "Подать")),
-        list));
+      content.append(list);
       reveal(view);
       const { data, error } = await db.from("listings").select(LIST_FIELDS)
         .eq("user_id", u.id).order("created_at", { ascending: false });
@@ -2095,7 +2133,7 @@
         statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
       };
       const emptyBox = () => stateBox("📭", "У вас пока нет объявлений", "Разместите первое — это займёт минуту.",
-        h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление"));
+        h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Разместить объявление"));
       const onDeleted = (it) => {
         rows = rows.filter((r) => r.id !== it.id);
         paintStats();
@@ -2141,10 +2179,10 @@
         myProfile = r2.data;
         toast("Настройки сохранены", "success");
       });
-      view.append(h("div", { class: "acc-grid" },
-        h("section", { class: "panel reveal" }, h("h2", null, icon("user"), "Профиль"),
+      content.append(h("div", { class: "acc-grid" },
+        h("section", { class: "panel reveal" }, h("h2", null, "Публичный профиль"),
           profileForm({ profile: p, submitLabel: "Сохранить профиль", onSaved: () => { toast("Профиль сохранён", "success"); rerender("profile"); } })),
-        h("section", { class: "panel reveal" }, h("h2", null, icon("lock"), "Контакты и приватность"), privForm)));
+        h("section", { class: "panel reveal" }, h("h2", null, "Контакты и приватность"), privForm)));
       reveal(view);
       return;
     }
@@ -2195,8 +2233,8 @@
       location.hash = "#/";
     });
 
-    view.append(h("div", { class: "acc-grid" },
-      h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Вход"),
+    content.append(h("div", { class: "acc-grid" },
+      h("section", { class: "panel reveal" }, h("h2", null, "Вход"),
         h("dl", { class: "specs" },
           h("dt", null, "Способ входа"), h("dd", null, provName),
           h("dt", null, provider === "phone" ? "Телефон" : "Почта"), h("dd", null, userIdent(u))),
@@ -2206,13 +2244,12 @@
         h("p", { class: "muted small" }, provider === "email" ? "Смена пароля для входа по почте." : "Можно задать пароль, чтобы входить и по почте."),
         passForm),
       h("div", { class: "stack" },
-        h("section", { class: "panel reveal" }, h("h2", null, icon("devices"), "Устройства"),
+        h("section", { class: "panel reveal" }, h("h2", null, "Устройства"),
           h("p", { class: "muted small" }, "Если вы входили с чужого телефона или компьютера, выйдите везде."),
           h("div", { class: "stack" }, outAll, forget)),
-        h("section", { class: "panel reveal danger-zone" }, h("h2", null, icon("trash"), "Удаление аккаунта"),
+        h("section", { class: "panel reveal danger-zone" }, h("h2", null, "Удаление аккаунта"),
           h("p", { class: "muted small" }, "Удалятся аккаунт, профиль, все объявления, фото и ваши отзывы. Это нельзя отменить."),
-          h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: confirmDeleteAccount }, "Удалить аккаунт")),
-        h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: logout }, icon("logout"), "Выйти из аккаунта"))));
+          h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: confirmDeleteAccount }, "Удалить аккаунт")))));
     reveal(view);
   }
 
@@ -2366,7 +2403,7 @@
     themeBtn.innerHTML = svg(dark ? "sun" : "moon");
     themeBtn.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
     const meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#16171d" : "#ff5a1f");
+    if (meta) meta.setAttribute("content", dark ? "#111922" : "#12355b");
   }
   themeBtn.addEventListener("click", () => {
     const t = currentTheme() === "dark" ? "light" : "dark";
@@ -2437,6 +2474,8 @@
     $$("#sideCats a, #hdrCats a[data-cat]").forEach((x) => x.classList.toggle("active", x.dataset.cat === curCatId));
     const hdrOrder = $("#hdrCats a[data-order]");
     if (hdrOrder) hdrOrder.classList.toggle("active", orderOnly);
+    const hdrSale = $("#hdrCats a[data-sale]");
+    if (hdrSale) hdrSale.classList.toggle("active", !!route && route[1] === "catalog" && params.get("sale") === "1" && !curCatId);
     const sideAll = $("[data-side-all]"), sideOrder = $("[data-side-order]");
     if (sideAll) sideAll.classList.toggle("active", !!route && route[1] === "catalog" && !curCatId && !orderOnly);
     if (sideOrder) sideOrder.classList.toggle("active", orderOnly);
@@ -2473,21 +2512,22 @@
     $$("[data-site-slogan]").forEach((el) => { el.textContent = C.SLOGAN || ""; });
     // Полоса категорий под шапкой
     $("#hdrCats").replaceChildren(
-      h("a", { href: "#/catalog?sort=cheap", class: "hot" }, "🔥 Скидки"),
-      h("a", { href: "#/catalog?avail=order", "data-order": "1" }, "🎂 На заказ"),
-      ...C.CATEGORIES.filter((c) => !c.hidden).map((c) => h("a", { href: "#/catalog?cat=" + c.id, "data-cat": c.id }, c.icon + " " + c.name)));
+      h("a", { href: "#/catalog?sale=1", "data-sale": "1", class: "hot" }, "Со скидкой"),
+      h("a", { href: "#/catalog?avail=order", "data-order": "1" }, "На заказ"),
+      h("span", { class: "hc-sep", "aria-hidden": "true" }),
+      ...C.CATEGORIES.filter((c) => !c.hidden).map((c) => h("a", { href: "#/catalog?cat=" + c.id, "data-cat": c.id }, c.name)));
     // Каталог в выезжающем меню: категории с подкатегориями
     $("#drawerCats").replaceChildren(...C.CATEGORIES.map((c) => {
       const subs = c.subs || [];
       if (!subs.length) return h("a", { class: "drawer-cat-link", href: "#/catalog?cat=" + c.id },
-        h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), c.name);
+        h("span", { class: "dc-ico" }, catIcon(c)), c.name);
       return h("details", null,
-        h("summary", null, h("span", { class: "dc-ico", style: "--c:" + c.color }, c.icon), c.name),
+        h("summary", null, h("span", { class: "dc-ico" }, catIcon(c)), c.name),
         h("div", { class: "drawer-subs" },
           h("a", { class: "all", href: "#/catalog?cat=" + c.id }, "Все товары раздела"),
           subs.map(([v, l]) => h("a", { href: "#/catalog?cat=" + c.id + "&sub=" + v }, l))));
     }));
-    $("#footerCats").replaceChildren(...C.CATEGORIES.map((c) => h("li", null, h("a", { href: "#/catalog?cat=" + c.id }, c.name))));
+    $("#footerCats").replaceChildren(...C.CATEGORIES.filter((c) => !c.hidden).map((c) => h("li", null, h("a", { href: "#/catalog?cat=" + c.id }, c.name))));
     document.body.append(h("datalist", { id: "cityList" }, C.CITIES.map((c) => h("option", { value: c }))));
     paintTheme();
     updateFavBadges();
