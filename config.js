@@ -12,6 +12,17 @@ window.APP_CONFIG = {
   // Контакт администратора для удаления объявлений (можно оставить пустым)
   ADMIN_CONTACT: "",
 
+  // Вход через сервисы, которых нет в Supabase по умолчанию.
+  // Сначала добавьте сервис в Supabase (Custom OAuth Providers) с таким же id,
+  // потом поставьте enabled: true. Google, Facebook, Apple, Microsoft и другие
+  // встроенные кнопки появляются сами, когда вы включаете их в Supabase.
+  AUTH_CUSTOM: [
+    { id: "custom:telegram", name: "Telegram", color: "#229ed9", enabled: false },
+    { id: "custom:yandex",   name: "Яндекс",   color: "#fc3f1d", enabled: false },
+    { id: "custom:mailru",   name: "Mail.ru",  color: "#005ff9", enabled: false },
+    { id: "custom:vk",       name: "VK",       color: "#0077ff", enabled: false }
+  ],
+
   // Сколько объявлений грузить за раз в каталоге
   PAGE_SIZE: 12,
 

@@ -104,12 +104,17 @@
   /* ---------- Аккаунт ---------- */
   let session = null;
   const user = () => (session && session.user) || null;
+  function userIdent(u) { return (u && (u.email || (u.phone ? "+" + String(u.phone).replace(/^\+/, "") : ""))) || "Пользователь"; }
+  function userName(u) {
+    const m = (u && u.user_metadata) || {};
+    return m.name || m.full_name || m.user_name || (u && u.email ? u.email.split("@")[0] : userIdent(u));
+  }
   function paintAuth() {
     const u = user();
     $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
     const lo = $("#logoutBtn"); if (lo) lo.hidden = !u;
     const du = $("#drawerUser");
-    if (du) { du.hidden = !u; du.textContent = u ? u.email : ""; }
+    if (du) { du.hidden = !u; du.textContent = u ? userIdent(u) : ""; }
   }
   async function logout() {
     try { await db.auth.signOut(); } catch (e) {}
@@ -338,7 +343,8 @@
       ["plus", "Опишите товар", "Заголовок, цена, город и контакт. Потом всё можно изменить в кабинете."],
       ["chat", "Получайте звонки", "Покупатели свяжутся с вами по телефону, Viber, WhatsApp или Telegram."]
     ].map(([ic, t, d], i) => h("div", { class: "step reveal" },
-      h("div", { class: "step-num" }, String(i + 1)), h("div", { class: "step-ic" }, icon(ic)), h("h3", null, t), h("p", null, d))));
+      h("div", { class: "step-top" }, h("div", { class: "step-ic" }, icon(ic)), h("div", { class: "step-num" }, String(i + 1))),
+      h("h3", null, t), h("p", null, d))));
 
     const safety = h("div", { class: "safety reveal" },
       h("div", { class: "safety-ic" }, icon("shield")),
@@ -703,7 +709,8 @@
         seller_name: existing.seller_name || "", contact: existing.contact, city: existing.city || ""
       };
     } else {
-      init = { seller_name: meta.name || "", contact: meta.phone || "", city: meta.city || "", currency: "MDL" };
+      const u0 = user();
+      init = { seller_name: meta.name || meta.full_name || "", contact: meta.phone || (u0 && u0.phone ? "+" + String(u0.phone).replace(/^\+/, "") : ""), city: meta.city || "", currency: "MDL" };
       const draft = store.get("draft", {});
       for (const [k, v] of Object.entries(draft)) if (v !== "" && v !== null && v !== undefined) init[k] = v;
     }
@@ -940,11 +947,68 @@
     return (e && e.message) || "Неизвестная ошибка.";
   }
 
-  function pageLogin(alive, m, params) {
+  // Встроенные сервисы Supabase. Кнопка показывается, только если сервис включён в Supabase.
+  const SOCIAL = [
+    { id: "google", name: "Google", color: "#ea4335", hint: "Gmail" },
+    { id: "facebook", name: "Facebook", color: "#1877f2" },
+    { id: "apple", name: "Apple", color: "#111111" },
+    { id: "azure", name: "Microsoft", color: "#2f6fde", hint: "Outlook, Hotmail" },
+    { id: "twitter", name: "X (Twitter)", color: "#111111" },
+    { id: "linkedin_oidc", name: "LinkedIn", color: "#0a66c2" },
+    { id: "github", name: "GitHub", color: "#24292f" },
+    { id: "discord", name: "Discord", color: "#5865f2" }
+  ];
+  let authSettingsP = null;
+  function authSettings() {
+    if (!authSettingsP) {
+      authSettingsP = fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/settings", { headers: { apikey: C.SUPABASE_KEY } })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    }
+    return authSettingsP;
+  }
+  function normPhone(raw) {
+    let p = String(raw || "").replace(/[\s()\-.]/g, "");
+    if (/^0\d{8}$/.test(p)) p = "+373" + p.slice(1);
+    else if (/^373\d{8}$/.test(p)) p = "+" + p;
+    return /^\+\d{8,15}$/.test(p) ? p : null;
+  }
+
+  async function pageLogin(alive, m, params) {
     const next = safeNext(params.get("next"));
     if (user()) { location.replace("#/" + next); return; }
     let mode = params.get("mode") === "signup" ? "signup" : "login";
+    let method = "email";
 
+    const heading = h("h1", null);
+    const sub = h("p", { class: "muted" });
+    const err = h("div", { class: "form-error", role: "alert" });
+    const setErr = (t) => { err.textContent = t; err.classList.remove("shake"); void err.offsetWidth; if (t) err.classList.add("shake"); };
+
+    // Кнопки сервисов (заполняются после ответа Supabase)
+    const socialBox = h("div", { class: "social" });
+    const divider = h("div", { class: "or", hidden: true }, h("span", null, "или"));
+    async function oauth(provider, btn) {
+      setErr("");
+      try { sessionStorage.setItem("authNext", next); } catch (e) {}
+      btn.disabled = true;
+      btn.classList.add("loading");
+      const { error } = await db.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+      if (error) {
+        btn.disabled = false;
+        btn.classList.remove("loading");
+        setErr(authError(error));
+      }
+    }
+    const socialBtn = (p) => {
+      const b = h("button", { type: "button", class: "social-btn", style: "--c:" + p.color },
+        h("span", { class: "social-mark" }, p.name.charAt(0).toUpperCase()),
+        h("span", { class: "social-name" }, p.name, p.hint ? h("small", null, p.hint) : null));
+      b.addEventListener("click", () => oauth(p.id, b));
+      return b;
+    };
+
+    // Почта
     const email = h("input", { type: "email", name: "email", autocomplete: "email", inputmode: "email", placeholder: "you@mail.com", "aria-label": "Почта" });
     const pass = h("input", { type: "password", name: "password", placeholder: "Не меньше 6 символов", "aria-label": "Пароль" });
     const eye = h("button", { type: "button", class: "icon-btn pass-eye", "aria-label": "Показать пароль", onclick: () => {
@@ -953,40 +1017,20 @@
     } }, icon("eye"));
     const name = h("input", { name: "name", maxlength: 50, autocomplete: "name", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
     const nameField = field("Имя", name);
-    const err = h("div", { class: "form-error", role: "alert" });
-    const btn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" });
-    const heading = h("h1", null);
-    const sub = h("p", { class: "muted" });
-    const tabBtns = [["login", "Вход"], ["signup", "Регистрация"]].map(([md, label]) =>
-      h("button", { type: "button", class: "tab", onclick: () => { mode = md; paint(); err.textContent = ""; } }, label));
-    function paint() {
-      tabBtns.forEach((b, i) => b.classList.toggle("on", (i === 0) === (mode === "login")));
-      nameField.hidden = mode !== "signup";
-      pass.setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
-      btn.textContent = mode === "signup" ? "Создать аккаунт" : "Войти";
-      heading.textContent = mode === "signup" ? "Регистрация" : "Вход в кабинет";
-      sub.textContent = mode === "signup"
-        ? "Аккаунт нужен, чтобы подавать и редактировать объявления."
-        : "Войдите, чтобы управлять своими объявлениями.";
-      document.title = heading.textContent + " — " + C.SITE_NAME;
-    }
+    const emailBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" });
+    const switchLink = h("button", { type: "button", class: "link switch-mode", onclick: () => { mode = mode === "login" ? "signup" : "login"; setErr(""); paint(); } });
+    const emailForm = h("form", { class: "auth-form", novalidate: true },
+      nameField, field("Почта", email), field("Пароль", h("div", { class: "pass-wrap" }, pass, eye)), emailBtn, switchLink);
 
-    const form = h("form", { class: "auth-form", novalidate: true },
-      h("div", { class: "auth-tabs" }, tabBtns),
-      heading, sub,
-      nameField,
-      field("Почта", email),
-      field("Пароль", h("div", { class: "pass-wrap" }, pass, eye)),
-      err, btn);
-    form.addEventListener("submit", async (e) => {
+    emailForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      err.textContent = "";
+      setErr("");
       const em = email.value.trim(), pw = pass.value;
-      if (!/^\S+@\S+\.\S+$/.test(em)) { err.textContent = "Введите почту, например name@mail.com."; email.focus(); return; }
-      if (pw.length < 6) { err.textContent = "Пароль должен быть не короче 6 символов."; pass.focus(); return; }
-      btn.disabled = true;
-      const label = btn.textContent;
-      btn.textContent = "Подождите…";
+      if (!/^\S+@\S+\.\S+$/.test(em)) { setErr("Введите почту, например name@mail.com."); email.focus(); return; }
+      if (pw.length < 6) { setErr("Пароль должен быть не короче 6 символов."); pass.focus(); return; }
+      emailBtn.disabled = true;
+      const label = emailBtn.textContent;
+      emailBtn.textContent = "Подождите…";
       let res;
       try {
         res = mode === "signup"
@@ -994,19 +1038,84 @@
           : await db.auth.signInWithPassword({ email: em, password: pw });
       } catch (ex) { res = { error: ex }; }
       if (!alive()) return;
-      btn.disabled = false;
-      btn.textContent = label;
-      if (res.error) { err.textContent = authError(res.error); return; }
+      emailBtn.disabled = false;
+      emailBtn.textContent = label;
+      if (res.error) { setErr(authError(res.error)); return; }
       if (!res.data || !res.data.session) {
-        err.textContent = "Аккаунт создан, но войти можно только после подтверждения почты. Если письмо не пришло, обратитесь к администратору.";
+        setErr("Аккаунт создан, но войти можно только после подтверждения почты. Если письмо не пришло, обратитесь к администратору.");
         return;
       }
-      session = res.data.session;
-      paintAuth();
-      toast(mode === "signup" ? "Аккаунт создан. Добро пожаловать!" : "Вы вошли в аккаунт", "success");
-      location.replace("#/" + next);
+      done(res.data.session, mode === "signup" ? "Аккаунт создан. Добро пожаловать!" : "Вы вошли в аккаунт");
     });
+
+    // Телефон: код по SMS
+    const phone = h("input", { type: "tel", autocomplete: "tel", inputmode: "tel", placeholder: "069 123 456 или +373 69 123 456", "aria-label": "Номер телефона" });
+    const code = h("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 8, placeholder: "Код из SMS", class: "otp", "aria-label": "Код из SMS" });
+    const codeField = field("Код из SMS", code, null, "otp-field");
+    codeField.hidden = true;
+    const phoneBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, "Получить код");
+    const resend = h("button", { type: "button", class: "link switch-mode", hidden: true }, "Изменить номер");
+    let sentTo = null;
+    resend.addEventListener("click", () => { sentTo = null; codeField.hidden = true; resend.hidden = true; phone.disabled = false; phoneBtn.textContent = "Получить код"; setErr(""); phone.focus(); });
+    const phoneForm = h("form", { class: "auth-form", novalidate: true },
+      field("Номер телефона", phone, "Мы отправим SMS с кодом. Регистрация произойдёт автоматически."), codeField, phoneBtn, resend);
+    phoneForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setErr("");
+      if (!sentTo) {
+        const p = normPhone(phone.value);
+        if (!p) { setErr("Введите номер в формате 069 123 456 или +373 69 123 456."); phone.focus(); return; }
+        phoneBtn.disabled = true; phoneBtn.textContent = "Отправляем…";
+        const { error } = await db.auth.signInWithOtp({ phone: p });
+        if (!alive()) return;
+        phoneBtn.disabled = false;
+        if (error) { phoneBtn.textContent = "Получить код"; setErr(authError(error)); return; }
+        sentTo = p;
+        phone.value = p; phone.disabled = true;
+        codeField.hidden = false; resend.hidden = false;
+        phoneBtn.textContent = "Войти";
+        toast("Код отправлен на " + p, "success");
+        code.focus();
+        return;
+      }
+      const token = code.value.replace(/\D/g, "");
+      if (token.length < 4) { setErr("Введите код из SMS."); code.focus(); return; }
+      phoneBtn.disabled = true; phoneBtn.textContent = "Проверяем…";
+      const { data, error } = await db.auth.verifyOtp({ phone: sentTo, token, type: "sms" });
+      if (!alive()) return;
+      phoneBtn.disabled = false; phoneBtn.textContent = "Войти";
+      if (error || !data || !data.session) { setErr(error ? authError(error) : "Не удалось войти."); return; }
+      done(data.session, "Вы вошли в аккаунт");
+    });
+
+    function done(s, msg) {
+      session = s;
+      paintAuth();
+      toast(msg, "success");
+      location.replace("#/" + next);
+    }
+
+    // Переключатель «Почта / Телефон»
+    const methodTabs = h("div", { class: "auth-tabs", hidden: true },
+      [["email", "Почта"], ["phone", "Телефон"]].map(([md, label]) =>
+        h("button", { type: "button", class: "tab", "data-m": md, onclick: () => { method = md; setErr(""); paint(); } }, label)));
+
+    function paint() {
+      $$(".tab", methodTabs).forEach((b) => b.classList.toggle("on", b.dataset.m === method));
+      emailForm.hidden = method !== "email";
+      phoneForm.hidden = method !== "phone";
+      nameField.hidden = mode !== "signup";
+      pass.setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+      emailBtn.textContent = mode === "signup" ? "Создать аккаунт" : "Войти";
+      switchLink.textContent = mode === "signup" ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться";
+      heading.textContent = mode === "signup" ? "Регистрация" : "Вход в кабинет";
+      sub.textContent = mode === "signup"
+        ? "Аккаунт нужен, чтобы подавать и редактировать объявления."
+        : "Войдите, чтобы управлять своими объявлениями.";
+      document.title = heading.textContent + " — " + C.SITE_NAME;
+    }
     paint();
+
     view.append(h("div", { class: "auth-wrap" },
       h("div", { class: "auth-side" },
         h("div", { class: "auth-art", "aria-hidden": "true" }, C.CATEGORIES.slice(0, 4).map((c) => h("span", { style: "--c:" + c.color }, c.icon))),
@@ -1016,7 +1125,65 @@
           h("li", null, icon("check"), "Редактирование цены, фото и описания"),
           h("li", null, icon("check"), "Удаление проданных товаров"),
           h("li", null, icon("check"), "Статистика просмотров"))),
-      h("div", { class: "panel auth-card reveal" }, form)));
+      h("div", { class: "panel auth-card reveal" },
+        h("div", { class: "auth-form" }, heading, sub),
+        socialBox, divider, methodTabs, err, emailForm, phoneForm,
+        h("p", { class: "muted small legal" }, "Входя на сайт, вы соглашаетесь с ",
+          h("a", { href: "#/rules" }, "правилами"), " и ", h("a", { href: "#/privacy" }, "политикой конфиденциальности"), "."))));
+    reveal(view);
+
+    // Какие способы входа включены в Supabase
+    const st = await authSettings();
+    if (!alive()) return;
+    const ext = (st && st.external) || {};
+    const list = SOCIAL.filter((p) => ext[p.id] === true)
+      .concat((C.AUTH_CUSTOM || []).filter((p) => p.enabled));
+    if (list.length) {
+      socialBox.replaceChildren(...list.map(socialBtn));
+      divider.hidden = false;
+    }
+    if (ext.phone === true) methodTabs.hidden = false;
+    if (st && ext.email === false) {
+      methodTabs.hidden = true;
+      if (ext.phone === true) { method = "phone"; paint(); }
+      else emailForm.hidden = true;
+    }
+    if (st && st.disable_signup && mode === "signup") {
+      mode = "login"; paint();
+      setErr("Регистрация новых пользователей сейчас отключена.");
+    }
+  }
+
+  /* ----- Политика конфиденциальности ----- */
+  function pagePrivacy() {
+    document.title = "Политика конфиденциальности — " + C.SITE_NAME;
+    const block = (ic, t, items) => h("section", { class: "panel rules-block reveal" },
+      h("h2", null, icon(ic), t), h("ul", null, items.map((x) => h("li", null, x))));
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Конфиденциальность")),
+      h("div", { class: "page-head" }, h("h1", null, "Политика конфиденциальности")),
+      h("div", { class: "rules" },
+        block("user", "Какие данные мы храним", [
+          "Почту или номер телефона, через которые вы вошли, и имя из профиля.",
+          "Если вы вошли через Google, Facebook или другой сервис, — имя и почту, которые он передал.",
+          "Ваши объявления: текст, фото, цену, город и контакт для покупателей.",
+          "Количество просмотров объявлений и жалобы посетителей."
+        ]),
+        block("eye", "Кто видит данные", [
+          "Объявления, их фото и указанный в них контакт видны всем посетителям сайта.",
+          "Почту и телефон, через которые вы вошли, другие посетители не видят.",
+          "Данные хранятся в сервисе Supabase. Мы не продаём и не передаём их третьим лицам."
+        ]),
+        block("shield", "В вашем браузере", [
+          "Сайт сохраняет в браузере сессию входа, избранное, тему оформления и черновик объявления.",
+          "Эти данные не отправляются на сервер, кроме сессии входа."
+        ]),
+        block("trash", "Как удалить свои данные", [
+          "Объявление можно удалить в личном кабинете кнопкой «Удалить».",
+          "Аккаунт со всеми объявлениями и фото удаляется в личном кабинете: раздел «Удаление аккаунта».",
+          C.ADMIN_CONTACT ? "По другим вопросам пишите администратору: " + C.ADMIN_CONTACT
+            : "По другим вопросам обращайтесь к администратору сайта."
+        ])));
     reveal(view);
   }
 
@@ -1074,19 +1241,52 @@
     return row;
   }
 
+  function confirmDeleteAccount() {
+    const word = "УДАЛИТЬ";
+    const input = h("input", { placeholder: word, autocomplete: "off", "aria-label": "Подтверждение" });
+    const btn = h("button", { type: "button", class: "btn btn-danger btn-block", disabled: true }, "Удалить навсегда");
+    input.addEventListener("input", () => { btn.disabled = input.value.trim().toUpperCase() !== word; });
+    btn.addEventListener("click", async () => {
+      const u = user();
+      if (!u) return;
+      btn.disabled = true; btn.textContent = "Удаляем…";
+      try {
+        const { data: mine } = await db.from("listings").select("photos").eq("user_id", u.id);
+        const paths = (mine || []).flatMap((r) => r.photos || []);
+        if (paths.length) await db.storage.from("photos").remove(paths);
+        const { error } = await db.rpc("delete_my_account");
+        if (error) throw new Error(error.message);
+        try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
+        session = null; paintAuth();
+        closeModal();
+        toast("Аккаунт удалён", "success");
+        location.hash = "#/";
+      } catch (e) {
+        btn.disabled = false; btn.textContent = "Удалить навсегда";
+        toast("Не удалось удалить: " + e.message, "error");
+      }
+    });
+    openModal(h("div", { class: "modal" },
+      h("div", { class: "modal-head" }, h("h3", null, "Удалить аккаунт?"),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
+      h("p", { class: "muted" }, "Будут удалены аккаунт, все ваши объявления и фото. Чтобы подтвердить, введите слово ", h("b", null, word), "."),
+      input,
+      h("div", { class: "modal-actions" }, h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn)));
+  }
+
   async function pageAccount(alive) {
     if (!user()) { location.replace("#/login?next=account"); return; }
     const u = user();
     const meta = u.user_metadata || {};
     document.title = "Личный кабинет — " + C.SITE_NAME;
-    const displayName = meta.name || u.email.split("@")[0];
+    const displayName = userName(u);
 
     const statCount = h("b", null, "…"), statViews = h("b", null, "…");
     const list = h("div", { class: "my-list" }, Array.from({ length: 3 }, () => h("div", { class: "my-row" },
       h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
 
     // Профиль
-    const pName = h("input", { maxlength: 50, value: meta.name || "", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
+    const pName = h("input", { maxlength: 50, value: meta.name || meta.full_name || "", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
     const pPhone = h("input", { maxlength: 100, value: meta.phone || "", placeholder: "+373 69 123 456 или @username", "aria-label": "Контакт" });
     const pCity = h("input", { maxlength: 60, list: "cityList", value: meta.city || "", placeholder: "Например: Кишинёв", "aria-label": "Город" });
     const pBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Сохранить профиль");
@@ -1098,8 +1298,8 @@
       const { error } = await db.auth.updateUser({ data: { name: pName.value.trim(), phone: pPhone.value.trim(), city: pCity.value.trim() } });
       pBtn.disabled = false;
       if (error) { toast("Не удалось сохранить: " + error.message, "error"); return; }
-      nameEl.textContent = pName.value.trim() || u.email.split("@")[0];
-      avatar.textContent = nameEl.textContent.charAt(0).toUpperCase();
+      nameEl.textContent = pName.value.trim() || userName(u);
+      if (!avatar.querySelector("img")) avatar.textContent = nameEl.textContent.charAt(0).toUpperCase();
       toast("Профиль сохранён", "success");
     });
 
@@ -1121,14 +1321,18 @@
     });
 
     const nameEl = h("h1", null, displayName);
-    const avatar = h("div", { class: "avatar avatar-lg", style: "--c:#0fa36b" }, displayName.charAt(0).toUpperCase());
+    const pic = typeof meta.avatar_url === "string" && /^https:\/\//.test(meta.avatar_url) ? meta.avatar_url : (typeof meta.picture === "string" && /^https:\/\//.test(meta.picture) ? meta.picture : "");
+    const avatar = h("div", { class: "avatar avatar-lg", style: "--c:#0fa36b" }, pic ? h("img", { src: pic, alt: "", referrerpolicy: "no-referrer" }) : displayName.charAt(0).toUpperCase());
+    const provider = (u.app_metadata && u.app_metadata.provider) || "email";
+    const PROV = { email: "почта и пароль", phone: "номер телефона", google: "Google", facebook: "Facebook", apple: "Apple", azure: "Microsoft", twitter: "X", linkedin_oidc: "LinkedIn", github: "GitHub", discord: "Discord" };
+    const provName = PROV[provider] || provider.replace(/^custom:/, "");
     const since = new Date(u.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
 
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
       h("section", { class: "acc-head reveal" },
         avatar,
-        h("div", { class: "acc-who" }, nameEl, h("span", { class: "muted" }, u.email), h("small", { class: "muted" }, "На сайте с " + since)),
+        h("div", { class: "acc-who" }, nameEl, displayName !== userIdent(u) ? h("span", { class: "muted" }, userIdent(u)) : null, h("small", { class: "muted" }, "Вход: " + provName + " · на сайте с " + since)),
         h("div", { class: "acc-stats" },
           h("div", null, statCount, h("small", null, "объявлений")),
           h("div", null, statViews, h("small", null, "просмотров")),
@@ -1140,7 +1344,11 @@
           list),
         h("aside", { class: "acc-side" },
           h("section", { class: "panel reveal" }, h("h2", null, icon("user"), "Профиль"), profileForm),
-          h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Безопасность"), passForm),
+          h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Безопасность"),
+            h("p", { class: "muted small" }, provider === "email" ? "Смена пароля для входа по почте." : "Можно задать пароль, чтобы входить и по почте."), passForm),
+          h("section", { class: "panel reveal danger-zone" }, h("h2", null, icon("trash"), "Удаление аккаунта"),
+            h("p", { class: "muted small" }, "Удалятся аккаунт, все ваши объявления и их фото. Это нельзя отменить."),
+            h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: confirmDeleteAccount }, "Удалить аккаунт")),
           h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: logout }, icon("logout"), "Выйти из аккаунта"))));
     reveal(view);
 
@@ -1353,7 +1561,8 @@
     [/^\/rules$/, "rules", pageRules],
     [/^\/login$/, "login", pageLogin],
     [/^\/account$/, "account", pageAccount],
-    [/^\/edit\/(\d+)$/, "edit", pageEdit]
+    [/^\/edit\/(\d+)$/, "edit", pageEdit],
+    [/^\/privacy$/, "privacy", pagePrivacy]
   ];
   const NAV_ALIAS = { login: "account", edit: "account" };
   async function router() {
@@ -1408,7 +1617,8 @@
     $("#logoutBtn").addEventListener("click", logout);
 
     // Вход: сессия хранится в браузере, восстанавливаем её
-    const authInUrl = /(^#|[#&])(access_token|error_description)=/.test(location.hash);
+    const authInUrl = /(^#|[#&])(access_token|error_description|error)=/.test(location.hash) ||
+      /[?&](code|error|error_description)=/.test(location.search);
     try { const { data } = await db.auth.getSession(); session = data.session; } catch (e) { session = null; }
     paintAuth();
     db.auth.onAuthStateChange((event, s) => {
@@ -1421,9 +1631,13 @@
       }
     });
     if (authInUrl) {
-      const errText = new URLSearchParams(location.hash.slice(1)).get("error_description");
-      history.replaceState(null, "", location.pathname + location.search + (user() ? "#/account" : "#/login"));
-      if (errText) toast(errText, "error");
+      const errText = new URLSearchParams(location.hash.slice(1)).get("error_description") ||
+        new URLSearchParams(location.search).get("error_description");
+      let next = "account";
+      try { next = safeNext(sessionStorage.getItem("authNext")); sessionStorage.removeItem("authNext"); } catch (e) {}
+      history.replaceState(null, "", location.pathname + (user() ? "#/" + next : "#/login"));
+      if (errText) toast("Не удалось войти: " + errText, "error");
+      else if (user()) toast("Вы вошли в аккаунт", "success");
     }
 
     window.addEventListener("hashchange", router);
