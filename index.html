@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Доска объявлений: покупайте и продавайте рядом с домом. Бесплатно и без регистрации.">
+<meta name="description" content="Доска объявлений: покупайте и продавайте рядом с домом. Бесплатные объявления с личным кабинетом.">
 <meta name="theme-color" content="#0fa36b">
 <title>Ярмарка — доска объявлений</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230fa36b'/%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EЯ%3C/text%3E%3C/svg%3E">
@@ -34,6 +34,7 @@
     <nav class="top-links only-desktop" aria-label="Основное меню">
       <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Каталог</a>
       <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
+      <a href="#/account" data-nav="account"><span data-icon="user"></span><span data-auth-label>Войти</span></a>
     </nav>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Сменить тему"></button>
     <a class="btn btn-primary only-desktop" href="#/new"><span data-icon="plus"></span>Подать объявление</a>
@@ -50,12 +51,15 @@
     </a>
     <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть меню" data-icon="close"></button>
   </div>
+  <div class="drawer-user" id="drawerUser" hidden></div>
   <a class="btn btn-primary btn-block" href="#/new"><span data-icon="plus"></span>Подать объявление</a>
   <nav class="drawer-nav">
+    <a href="#/account" data-nav="account"><span data-icon="user"></span><span data-auth-label>Войти</span></a>
     <a href="#/" data-nav="home"><span data-icon="home"></span>Главная</a>
     <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Все объявления</a>
     <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
     <a href="#/rules" data-nav="rules"><span data-icon="shield"></span>Правила и безопасность</a>
+    <button type="button" id="logoutBtn" class="drawer-logout" hidden><span data-icon="logout"></span>Выйти</button>
   </nav>
   <div class="drawer-title">Категории</div>
   <nav class="drawer-cats" id="drawerCats"></nav>
@@ -70,7 +74,7 @@
         <span class="logo-mark" data-site-letter>Я</span>
         <span class="logo-text" data-site-name>Ярмарка</span>
       </a>
-      <p class="muted">Бесплатная доска объявлений. Покупайте и продавайте без регистрации.</p>
+      <p class="muted">Бесплатная доска объявлений. Смотреть объявления можно без регистрации.</p>
     </div>
     <div>
       <h4>Категории</h4>
@@ -80,6 +84,7 @@
       <h4>Помощь</h4>
       <ul>
         <li><a href="#/new">Подать объявление</a></li>
+        <li><a href="#/account">Личный кабинет</a></li>
         <li><a href="#/rules">Правила и безопасность</a></li>
         <li><a href="#/favorites">Избранное</a></li>
       </ul>
@@ -93,7 +98,7 @@
   <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span><small>Каталог</small></a>
   <a href="#/new" class="bn-add" data-nav="new" aria-label="Подать объявление"><span data-icon="plus"></span></a>
   <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><small>Избранное</small><span class="badge" data-fav-count hidden></span></a>
-  <button type="button" id="menuBtn2"><span data-icon="menu"></span><small>Меню</small></button>
+  <a href="#/account" data-nav="account"><span data-icon="user"></span><small data-auth-label>Войти</small></a>
 </nav>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

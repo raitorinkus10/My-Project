@@ -39,6 +39,9 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+    trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   function svg(name) {
@@ -97,6 +100,24 @@
   const LIST_FIELDS = "id,created_at,title,price,currency,category,city,photos,condition,views";
   const CUR = { MDL: "лей", EUR: "€", USD: "$" };
   const COOLDOWN_MS = 60 * 1000;
+
+  /* ---------- Аккаунт ---------- */
+  let session = null;
+  const user = () => (session && session.user) || null;
+  function paintAuth() {
+    const u = user();
+    $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
+    const lo = $("#logoutBtn"); if (lo) lo.hidden = !u;
+    const du = $("#drawerUser");
+    if (du) { du.hidden = !u; du.textContent = u ? u.email : ""; }
+  }
+  async function logout() {
+    try { await db.auth.signOut(); } catch (e) {}
+    session = null;
+    paintAuth();
+    toast("Вы вышли из аккаунта");
+    location.hash = "#/";
+  }
 
   /* ---------- Форматирование ---------- */
   function plural(n, one, few, many) {
@@ -295,7 +316,7 @@
     const hero = h("section", { class: "hero" },
       h("div", { class: "hero-blob b1" }), h("div", { class: "hero-blob b2" }), h("div", { class: "hero-blob b3" }),
       h("div", { class: "hero-content" },
-        h("span", { class: "hero-kicker" }, icon("bolt"), "Бесплатно и без регистрации"),
+        h("span", { class: "hero-kicker" }, icon("bolt"), "Бесплатные объявления"),
         h("h1", null, "Покупайте и продавайте ", h("span", { class: "hl" }, "рядом с домом")),
         h("p", null, "На сайте уже ", total, " объявлений. Найдите нужное или разместите своё за минуту."),
         h("div", { class: "hero-actions" },
@@ -314,7 +335,7 @@
     const latest = h("div", { class: "grid" }, skeletons(8));
     const steps = h("div", { class: "steps" }, [
       ["camera", "Сфотографируйте", "До 8 фото. Сайт сам уменьшит их, чтобы страница грузилась быстро."],
-      ["plus", "Опишите товар", "Заголовок, цена, город и контакт. Регистрация не нужна."],
+      ["plus", "Опишите товар", "Заголовок, цена, город и контакт. Потом всё можно изменить в кабинете."],
       ["chat", "Получайте звонки", "Покупатели свяжутся с вами по телефону, Viber, WhatsApp или Telegram."]
     ].map(([ic, t, d], i) => h("div", { class: "step reveal" },
       h("div", { class: "step-num" }, String(i + 1)), h("div", { class: "step-ic" }, icon(ic)), h("h3", null, t), h("p", null, d))));
@@ -580,11 +601,20 @@
       ["Опубликовано", fullDate(it.created_at)],
       ["Номер объявления", "№ " + it.id]
     ];
+    if (it.updated_at) specs.splice(4, 0, ["Изменено", fullDate(it.updated_at)]);
+    const mine = !!user() && it.user_id === user().id;
+    const ownerBar = mine ? h("div", { class: "panel owner-bar" },
+      h("div", { class: "owner-label" }, icon("user"), h("b", null, "Это ваше объявление")),
+      h("div", { class: "owner-actions" },
+        h("a", { class: "btn btn-primary", href: "#/edit/" + it.id }, icon("pencil"), "Изменить"),
+        h("button", { type: "button", class: "btn btn-ghost danger-text", onclick: () => confirmDelete(it, () => { location.hash = "#/account"; }) },
+          icon("trash"), "Удалить"))) : null;
     const sellerName = it.seller_name || "Продавец";
 
     const layout = h("div", { class: "item-layout" },
       h("div", { class: "item-gallery" }, gallery(photos, c)),
       h("aside", { class: "item-side" },
+        ownerBar,
         h("div", { class: "panel buy-panel" },
           h("div", { class: "item-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
           h("h1", { class: "item-title" }, it.title),
@@ -654,30 +684,53 @@
     return blob;
   }
 
-  async function pageNew() {
-    document.title = "Новое объявление — " + C.SITE_NAME;
-    const draft = store.get("draft", {});
-    let files = [];
+  /* ----- Форма объявления: новое и редактирование ----- */
+  function loginPrompt(title, text, next) {
+    return stateBox("🔐", title, text, h("div", { class: "state-actions" },
+      h("a", { class: "btn btn-primary", href: "#/login?next=" + encodeURIComponent(next) }, "Войти"),
+      h("a", { class: "btn btn-ghost", href: "#/login?mode=signup&next=" + encodeURIComponent(next) }, "Зарегистрироваться")));
+  }
 
-    // Фото
+  function listingForm(existing) {
+    const isEdit = !!existing;
+    const meta = (user() && user().user_metadata) || {};
+    let init;
+    if (isEdit) {
+      init = {
+        title: existing.title, category: existing.category, condition: existing.condition || "",
+        price: existing.price === null ? "" : String(existing.price), currency: existing.currency,
+        negotiable: existing.price === null, description: existing.description || "",
+        seller_name: existing.seller_name || "", contact: existing.contact, city: existing.city || ""
+      };
+    } else {
+      init = { seller_name: meta.name || "", contact: meta.phone || "", city: meta.city || "", currency: "MDL" };
+      const draft = store.get("draft", {});
+      for (const [k, v] of Object.entries(draft)) if (v !== "" && v !== null && v !== undefined) init[k] = v;
+    }
+    // Фото: уже загруженные {path} и новые {file}
+    let items = isEdit ? (existing.photos || []).map((p) => ({ path: p, url: photoUrl(p) })) : [];
+
     const fileInput = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
     const photoGrid = h("div", { class: "ph-grid" });
     function addFiles(list) {
       const picked = Array.from(list).filter((f) => f.type.startsWith("image/"));
-      const room = C.MAX_PHOTOS - files.length;
+      const room = C.MAX_PHOTOS - items.length;
       if (picked.length > room) toast("Можно добавить не больше " + C.MAX_PHOTOS + " фото", "error");
-      picked.slice(0, Math.max(0, room)).forEach((file) => files.push({ file, url: URL.createObjectURL(file) }));
+      picked.slice(0, Math.max(0, room)).forEach((file) => items.push({ file, url: URL.createObjectURL(file) }));
       renderPhotos();
     }
     function renderPhotos() {
       photoGrid.replaceChildren(
-        ...files.map((f, i) => h("div", { class: "ph-item" + (i === 0 ? " main" : "") },
+        ...items.map((f, i) => h("div", { class: "ph-item" + (i === 0 ? " main" : "") },
           h("img", { src: f.url, alt: "" }),
           i === 0 ? h("span", { class: "ph-badge" }, "Главное")
-            : h("button", { type: "button", class: "ph-star", "aria-label": "Сделать главным", onclick: () => { files.unshift(files.splice(i, 1)[0]); renderPhotos(); } }, icon("star")),
-          h("button", { type: "button", class: "ph-del", "aria-label": "Удалить фото", onclick: () => { URL.revokeObjectURL(f.url); files.splice(i, 1); renderPhotos(); } }, icon("close")))),
-        files.length < C.MAX_PHOTOS ? h("button", { type: "button", class: "ph-add", onclick: () => fileInput.click() },
-          icon("camera"), h("span", null, files.length ? "Ещё фото" : "Добавить фото"), h("small", null, files.length + " / " + C.MAX_PHOTOS)) : null);
+            : h("button", { type: "button", class: "ph-star", "aria-label": "Сделать главным", onclick: () => { items.unshift(items.splice(i, 1)[0]); renderPhotos(); } }, icon("star")),
+          h("button", { type: "button", class: "ph-del", "aria-label": "Удалить фото", onclick: () => {
+            if (f.file) URL.revokeObjectURL(f.url);
+            items.splice(i, 1); renderPhotos();
+          } }, icon("close")))),
+        items.length < C.MAX_PHOTOS ? h("button", { type: "button", class: "ph-add", onclick: () => fileInput.click() },
+          icon("camera"), h("span", null, items.length ? "Ещё фото" : "Добавить фото"), h("small", null, items.length + " / " + C.MAX_PHOTOS)) : null);
     }
     fileInput.addEventListener("change", () => { addFiles(fileInput.files); fileInput.value = ""; });
     photoGrid.addEventListener("dragover", (e) => { e.preventDefault(); photoGrid.classList.add("drag"); });
@@ -686,23 +739,23 @@
     renderPhotos();
 
     // Поля
-    const title = h("input", { name: "title", maxlength: 100, placeholder: "Например: iPhone 13, 128 ГБ, синий", value: draft.title || "", "aria-label": "Заголовок" });
+    const title = h("input", { name: "title", maxlength: 100, placeholder: "Например: iPhone 13, 128 ГБ, синий", value: init.title || "", "aria-label": "Заголовок" });
     const catPick = h("div", { class: "cat-pick" }, C.CATEGORIES.map((c) => h("label", { class: "cat-opt", style: "--c:" + c.color },
-      h("input", { type: "radio", name: "category", value: c.id, checked: draft.category === c.id }),
+      h("input", { type: "radio", name: "category", value: c.id, checked: init.category === c.id }),
       h("span", null, h("b", null, c.icon), c.name))));
-    const price = h("input", { name: "price", type: "number", min: "0", step: "any", inputmode: "decimal", placeholder: "0", value: draft.price || "", "aria-label": "Цена" });
-    const negotiable = h("input", { type: "checkbox", name: "negotiable", checked: !!draft.negotiable });
+    const price = h("input", { name: "price", type: "number", min: "0", step: "any", inputmode: "decimal", placeholder: "0", value: init.price || "", "aria-label": "Цена" });
+    const negotiable = h("input", { type: "checkbox", name: "negotiable", checked: !!init.negotiable });
     const syncPrice = () => { price.disabled = negotiable.checked; if (negotiable.checked) price.value = ""; };
     negotiable.addEventListener("change", syncPrice); syncPrice();
-    const desc = h("textarea", { name: "description", maxlength: 2000, rows: 6, placeholder: "Состояние, комплектация, причина продажи, условия доставки", value: draft.description || "", "aria-label": "Описание" });
-    const seller = h("input", { name: "seller_name", maxlength: 50, placeholder: "Как к вам обращаться", value: draft.seller_name || "", "aria-label": "Имя" });
-    const contact = h("input", { name: "contact", maxlength: 100, placeholder: "+373 69 123 456 или @username", value: draft.contact || "", "aria-label": "Контакт" });
-    const city = h("input", { name: "city", maxlength: 60, list: "cityList", placeholder: "Например: Кишинёв", value: draft.city || "", "aria-label": "Город" });
+    const desc = h("textarea", { name: "description", maxlength: 2000, rows: 6, placeholder: "Состояние, комплектация, причина продажи, условия доставки", value: init.description || "", "aria-label": "Описание" });
+    const seller = h("input", { name: "seller_name", maxlength: 50, placeholder: "Как к вам обращаться", value: init.seller_name || "", "aria-label": "Имя" });
+    const contact = h("input", { name: "contact", maxlength: 100, placeholder: "+373 69 123 456 или @username", value: init.contact || "", "aria-label": "Контакт" });
+    const city = h("input", { name: "city", maxlength: 60, list: "cityList", placeholder: "Например: Кишинёв", value: init.city || "", "aria-label": "Город" });
     const hp = h("input", { name: "website", tabindex: "-1", autocomplete: "off" });
 
     const errBox = h("div", { class: "form-error", role: "alert" });
     const progress = h("div", { class: "progress", hidden: true }, h("div", { class: "progress-bar" }), h("span", null, ""));
-    const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, icon("check"), "Опубликовать");
+    const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, icon("check"), isEdit ? "Сохранить изменения" : "Опубликовать");
 
     const step = (n, t, ...body) => h("section", { class: "panel form-step reveal" },
       h("h2", null, h("span", { class: "step-badge" }, String(n)), t), ...body);
@@ -714,9 +767,9 @@
       step(2, "Что продаёте",
         field("Заголовок *", title, null, "with-counter"),
         field("Категория *", catPick),
-        field("Состояние", seg("condition", [["", "Не указано"], ["new", "Новое"], ["used", "Б/у"]], draft.condition || ""))),
+        field("Состояние", seg("condition", [["", "Не указано"], ["new", "Новое"], ["used", "Б/у"]], init.condition || ""))),
       step(3, "Цена",
-        h("div", { class: "price-row" }, price, seg("currency", [["MDL", "лей"], ["EUR", "€"], ["USD", "$"]], draft.currency || "MDL")),
+        h("div", { class: "price-row" }, price, seg("currency", [["MDL", "лей"], ["EUR", "€"], ["USD", "$"]], init.currency || "MDL")),
         h("label", { class: "check" }, negotiable, h("span", null, "Договорная цена"))),
       step(4, "Описание", desc),
       step(5, "Контакты",
@@ -724,20 +777,24 @@
         field("Телефон или Telegram *", contact, "Покупатели увидят его после нажатия «Показать контакт»."),
         field("Город", city)),
       h("div", { class: "hp", "aria-hidden": "true" }, hp),
-      h("div", { class: "submit-bar" }, errBox, progress, submitBtn,
-        h("small", { class: "muted" }, "Публикуя объявление, вы соглашаетесь с ", h("a", { href: "#/rules" }, "правилами"), ".")));
+      h("div", { class: "submit-bar" }, errBox, progress,
+        isEdit ? h("div", { class: "submit-row" },
+          h("a", { class: "btn btn-ghost btn-lg", href: "#/item/" + existing.id }, "Отмена"), submitBtn) : submitBtn,
+        isEdit ? null : h("small", { class: "muted" }, "Публикуя объявление, вы соглашаетесь с ", h("a", { href: "#/rules" }, "правилами"), ".")));
     $(".field.with-counter", form).append(counter(title, 100));
     desc.after(counter(desc, 2000));
 
-    // Черновик
-    form.addEventListener("input", () => {
-      const fd = new FormData(form);
-      store.set("draft", {
-        title: title.value, category: fd.get("category") || "", condition: fd.get("condition") || "",
-        price: price.value, currency: fd.get("currency") || "MDL", negotiable: negotiable.checked,
-        description: desc.value, seller_name: seller.value, contact: contact.value, city: city.value
+    // Черновик (только для нового объявления)
+    if (!isEdit) {
+      form.addEventListener("input", () => {
+        const fd = new FormData(form);
+        store.set("draft", {
+          title: title.value, category: fd.get("category") || "", condition: fd.get("condition") || "",
+          price: price.value, currency: fd.get("currency") || "MDL", negotiable: negotiable.checked,
+          description: desc.value, seller_name: seller.value, contact: contact.value, city: city.value
+        });
       });
-    });
+    }
 
     const fail = (msg, el) => {
       errBox.textContent = msg;
@@ -754,6 +811,8 @@
       e.preventDefault();
       errBox.textContent = "";
       if (hp.value) return;
+      const u = user();
+      if (!u) return fail("Сначала войдите в аккаунт.");
       const fd = new FormData(form);
       const data = {
         title: title.value.trim(),
@@ -774,44 +833,336 @@
         data.price = p;
       }
       if (data.contact.length < 3) return fail("Укажите телефон или Telegram.", contact);
-      const wait = COOLDOWN_MS - (Date.now() - Number(store.get("lastPost", 0)));
-      if (wait > 0) return fail("Подождите " + Math.ceil(wait / 1000) + " с перед следующим объявлением.");
+      if (!isEdit) {
+        const wait = COOLDOWN_MS - (Date.now() - Number(store.get("lastPost", 0)));
+        if (wait > 0) return fail("Подождите " + Math.ceil(wait / 1000) + " с перед следующим объявлением.");
+      }
 
       submitBtn.disabled = true;
-      const steps = files.length + 1;
+      const uploaded = [];
       try {
+        const newCount = items.filter((x) => x.file).length;
+        const total = newCount + 1;
         const paths = [];
-        for (let i = 0; i < files.length; i++) {
-          setProgress("Загружаем фото " + (i + 1) + " из " + files.length + "…", i / steps);
-          const blob = await compressImage(files[i].file);
+        for (const it of items) {
+          if (it.path) { paths.push(it.path); continue; }
+          setProgress("Загружаем фото " + (uploaded.length + 1) + " из " + newCount + "…", uploaded.length / total);
+          const blob = await compressImage(it.file);
           const ext = blob.type === "image/webp" ? "webp" : "jpg";
-          const path = new Date().getFullYear() + "/" + uid() + "." + ext;
+          const path = u.id + "/" + uid() + "." + ext;
           const up = await db.storage.from("photos").upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
           if (up.error) throw new Error("фото не загрузилось (" + up.error.message + ")");
+          uploaded.push(path);
           paths.push(path);
         }
-        setProgress("Публикуем объявление…", files.length / steps);
+        setProgress(isEdit ? "Сохраняем изменения…" : "Публикуем объявление…", newCount / total);
         data.photos = paths;
-        const { data: row, error } = await db.from("listings").insert(data).select("id").single();
-        if (error) throw new Error(error.message);
+        let id;
+        if (isEdit) {
+          const { data: rows, error } = await db.from("listings").update(data).eq("id", existing.id).select("id");
+          if (error) throw new Error(error.message);
+          if (!rows || !rows.length) throw new Error("нет доступа к этому объявлению");
+          id = existing.id;
+          const removed = (existing.photos || []).filter((p) => !paths.includes(p));
+          if (removed.length) db.storage.from("photos").remove(removed).then(() => {}, () => {});
+        } else {
+          const { data: row, error } = await db.from("listings").insert(data).select("id").single();
+          if (error) throw new Error(error.message);
+          id = row.id;
+          store.set("lastPost", Date.now());
+          store.del("draft");
+        }
         setProgress("Готово!", 1);
-        store.set("lastPost", Date.now());
-        store.del("draft");
-        files.forEach((f) => URL.revokeObjectURL(f.url));
-        toast("Объявление опубликовано!", "success");
-        location.hash = "#/item/" + row.id;
+        items.forEach((f) => { if (f.file) URL.revokeObjectURL(f.url); });
+        toast(isEdit ? "Изменения сохранены" : "Объявление опубликовано!", "success");
+        location.hash = "#/item/" + id;
       } catch (err) {
+        if (uploaded.length) db.storage.from("photos").remove(uploaded).then(() => {}, () => {});
         progress.hidden = true;
         submitBtn.disabled = false;
-        fail("Не удалось опубликовать: " + err.message);
+        fail((isEdit ? "Не удалось сохранить: " : "Не удалось опубликовать: ") + err.message);
       }
     });
+    return form;
+  }
 
+  async function pageNew() {
+    document.title = "Новое объявление — " + C.SITE_NAME;
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Новое объявление")),
-      h("div", { class: "page-head" }, h("h1", null, "Новое объявление"), h("span", { class: "muted" }, "Бесплатно, без регистрации")),
-      form);
+      h("div", { class: "page-head" }, h("h1", null, "Новое объявление"), h("span", { class: "muted" }, "Бесплатно")));
+    if (!user()) {
+      view.append(loginPrompt("Войдите, чтобы подать объявление",
+        "С аккаунтом вы сможете редактировать и удалять свои объявления в личном кабинете.", "new"));
+    } else {
+      view.append(listingForm(null));
+    }
     reveal(view);
+  }
+
+  async function pageEdit(alive, m) {
+    const id = Number(m[1]);
+    document.title = "Редактирование — " + C.SITE_NAME;
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/account" }, "Кабинет"), icon("right"), h("span", null, "Редактирование")),
+      h("div", { class: "page-head" }, h("h1", null, "Редактирование")));
+    if (!user()) {
+      view.append(loginPrompt("Войдите в аккаунт", "Редактировать можно только свои объявления.", "edit/" + id));
+      reveal(view);
+      return;
+    }
+    const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
+    view.append(loading);
+    const { data: it, error } = await db.from("listings").select("*").eq("id", id).maybeSingle();
+    if (!alive()) return;
+    loading.remove();
+    if (error) view.append(errorState(error.message, () => router()));
+    else if (!it) view.append(stateBox("🗑️", "Объявление не найдено", "Возможно, его уже удалили."));
+    else if (it.user_id !== user().id) view.append(stateBox("⛔", "Нет доступа", "Редактировать можно только свои объявления."));
+    else view.append(listingForm(it));
+    reveal(view);
+  }
+
+  /* ----- Вход и регистрация ----- */
+  function safeNext(s) { return /^[a-z]+(\/\d+)?$/.test(s || "") ? s : "account"; }
+  function authError(e) {
+    const m = ((e && e.code) || "") + " " + ((e && e.message) || "");
+    const l = m.toLowerCase();
+    if (l.includes("invalid login") || l.includes("invalid_credentials")) return "Неверная почта или пароль.";
+    if (l.includes("already registered") || l.includes("user_already_exists")) return "Эта почта уже зарегистрирована. Попробуйте войти.";
+    if (l.includes("not confirmed")) return "Почта не подтверждена. Попросите администратора отключить подтверждение почты.";
+    if (l.includes("not authorized") || l.includes("sending confirmation") || l.includes("error sending"))
+      return "Сайт не может отправить письмо. Администратору нужно отключить подтверждение почты в Supabase.";
+    if (l.includes("rate limit") || l.includes("too many")) return "Слишком много попыток. Подождите немного и попробуйте снова.";
+    if (l.includes("weak") || l.includes("at least")) return "Слишком простой пароль: нужно не меньше 6 символов.";
+    if (l.includes("signup") && l.includes("disabled")) return "Регистрация сейчас отключена.";
+    if (l.includes("invalid") && l.includes("email")) return "Проверьте адрес почты.";
+    return (e && e.message) || "Неизвестная ошибка.";
+  }
+
+  function pageLogin(alive, m, params) {
+    const next = safeNext(params.get("next"));
+    if (user()) { location.replace("#/" + next); return; }
+    let mode = params.get("mode") === "signup" ? "signup" : "login";
+
+    const email = h("input", { type: "email", name: "email", autocomplete: "email", inputmode: "email", placeholder: "you@mail.com", "aria-label": "Почта" });
+    const pass = h("input", { type: "password", name: "password", placeholder: "Не меньше 6 символов", "aria-label": "Пароль" });
+    const eye = h("button", { type: "button", class: "icon-btn pass-eye", "aria-label": "Показать пароль", onclick: () => {
+      pass.type = pass.type === "password" ? "text" : "password";
+      eye.classList.toggle("active", pass.type === "text");
+    } }, icon("eye"));
+    const name = h("input", { name: "name", maxlength: 50, autocomplete: "name", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
+    const nameField = field("Имя", name);
+    const err = h("div", { class: "form-error", role: "alert" });
+    const btn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" });
+    const heading = h("h1", null);
+    const sub = h("p", { class: "muted" });
+    const tabBtns = [["login", "Вход"], ["signup", "Регистрация"]].map(([md, label]) =>
+      h("button", { type: "button", class: "tab", onclick: () => { mode = md; paint(); err.textContent = ""; } }, label));
+    function paint() {
+      tabBtns.forEach((b, i) => b.classList.toggle("on", (i === 0) === (mode === "login")));
+      nameField.hidden = mode !== "signup";
+      pass.setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+      btn.textContent = mode === "signup" ? "Создать аккаунт" : "Войти";
+      heading.textContent = mode === "signup" ? "Регистрация" : "Вход в кабинет";
+      sub.textContent = mode === "signup"
+        ? "Аккаунт нужен, чтобы подавать и редактировать объявления."
+        : "Войдите, чтобы управлять своими объявлениями.";
+      document.title = heading.textContent + " — " + C.SITE_NAME;
+    }
+
+    const form = h("form", { class: "auth-form", novalidate: true },
+      h("div", { class: "auth-tabs" }, tabBtns),
+      heading, sub,
+      nameField,
+      field("Почта", email),
+      field("Пароль", h("div", { class: "pass-wrap" }, pass, eye)),
+      err, btn);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      const em = email.value.trim(), pw = pass.value;
+      if (!/^\S+@\S+\.\S+$/.test(em)) { err.textContent = "Введите почту, например name@mail.com."; email.focus(); return; }
+      if (pw.length < 6) { err.textContent = "Пароль должен быть не короче 6 символов."; pass.focus(); return; }
+      btn.disabled = true;
+      const label = btn.textContent;
+      btn.textContent = "Подождите…";
+      let res;
+      try {
+        res = mode === "signup"
+          ? await db.auth.signUp({ email: em, password: pw, options: { data: { name: name.value.trim() } } })
+          : await db.auth.signInWithPassword({ email: em, password: pw });
+      } catch (ex) { res = { error: ex }; }
+      if (!alive()) return;
+      btn.disabled = false;
+      btn.textContent = label;
+      if (res.error) { err.textContent = authError(res.error); return; }
+      if (!res.data || !res.data.session) {
+        err.textContent = "Аккаунт создан, но войти можно только после подтверждения почты. Если письмо не пришло, обратитесь к администратору.";
+        return;
+      }
+      session = res.data.session;
+      paintAuth();
+      toast(mode === "signup" ? "Аккаунт создан. Добро пожаловать!" : "Вы вошли в аккаунт", "success");
+      location.replace("#/" + next);
+    });
+    paint();
+    view.append(h("div", { class: "auth-wrap" },
+      h("div", { class: "auth-side" },
+        h("div", { class: "auth-art", "aria-hidden": "true" }, C.CATEGORIES.slice(0, 4).map((c) => h("span", { style: "--c:" + c.color }, c.icon))),
+        h("h2", null, "Ваш личный кабинет"),
+        h("ul", { class: "auth-perks" },
+          h("li", null, icon("check"), "Все ваши объявления в одном месте"),
+          h("li", null, icon("check"), "Редактирование цены, фото и описания"),
+          h("li", null, icon("check"), "Удаление проданных товаров"),
+          h("li", null, icon("check"), "Статистика просмотров"))),
+      h("div", { class: "panel auth-card reveal" }, form)));
+    reveal(view);
+  }
+
+  /* ----- Личный кабинет ----- */
+  async function deleteListing(it) {
+    const { data, error } = await db.from("listings").delete().eq("id", it.id).select("id");
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error("нет доступа к этому объявлению");
+    if (it.photos && it.photos.length) db.storage.from("photos").remove(it.photos).then(() => {}, () => {});
+    if (favs.has(it.id)) { favs.delete(it.id); saveFavs(); }
+  }
+  function confirmDelete(it, onDone) {
+    const btn = h("button", { type: "button", class: "btn btn-danger btn-block" }, "Удалить");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; btn.textContent = "Удаляем…";
+      try {
+        await deleteListing(it);
+        closeModal();
+        toast("Объявление удалено", "success");
+        if (onDone) onDone();
+      } catch (e) {
+        btn.disabled = false; btn.textContent = "Удалить";
+        toast("Не удалось удалить: " + e.message, "error");
+      }
+    });
+    openModal(h("div", { class: "modal" },
+      h("div", { class: "modal-head" }, h("h3", null, "Удалить объявление?"),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
+      h("p", { class: "confirm-title" }, it.title),
+      h("p", { class: "muted" }, "Объявление и его фото будут удалены навсегда. Это нельзя отменить."),
+      h("div", { class: "modal-actions" },
+        h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn)));
+  }
+
+  function myRow(it, onDeleted) {
+    const c = catOf(it.category);
+    const photos = it.photos || [];
+    const thumb = h("a", { class: "my-thumb", href: "#/item/" + it.id, style: "--c:" + c.color },
+      photos.length ? h("img", { src: photoUrl(photos[0]), alt: "", loading: "lazy" }) : h("span", null, c.icon));
+    const row = h("div", { class: "my-row reveal" },
+      thumb,
+      h("div", { class: "my-info" },
+        h("a", { class: "my-title", href: "#/item/" + it.id }, it.title),
+        h("div", { class: "my-price" + (it.price === null ? " soft" : "") }, fmtPrice(it)),
+        h("div", { class: "card-meta" },
+          h("span", null, icon("eye"), String(it.views || 0)),
+          h("span", null, icon("clock"), relDate(it.created_at)),
+          it.city ? h("span", null, icon("pin"), it.city) : null)),
+      h("div", { class: "my-actions" },
+        h("a", { class: "btn btn-ghost btn-sm", href: "#/edit/" + it.id }, icon("pencil"), h("span", null, "Изменить")),
+        h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => confirmDelete(it, () => {
+          row.classList.add("removing");
+          setTimeout(() => { row.remove(); if (onDeleted) onDeleted(it); }, 300);
+        }) }, icon("trash"), h("span", null, "Удалить"))));
+    return row;
+  }
+
+  async function pageAccount(alive) {
+    if (!user()) { location.replace("#/login?next=account"); return; }
+    const u = user();
+    const meta = u.user_metadata || {};
+    document.title = "Личный кабинет — " + C.SITE_NAME;
+    const displayName = meta.name || u.email.split("@")[0];
+
+    const statCount = h("b", null, "…"), statViews = h("b", null, "…");
+    const list = h("div", { class: "my-list" }, Array.from({ length: 3 }, () => h("div", { class: "my-row" },
+      h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
+
+    // Профиль
+    const pName = h("input", { maxlength: 50, value: meta.name || "", placeholder: "Как к вам обращаться", "aria-label": "Имя" });
+    const pPhone = h("input", { maxlength: 100, value: meta.phone || "", placeholder: "+373 69 123 456 или @username", "aria-label": "Контакт" });
+    const pCity = h("input", { maxlength: 60, list: "cityList", value: meta.city || "", placeholder: "Например: Кишинёв", "aria-label": "Город" });
+    const pBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "Сохранить профиль");
+    const profileForm = h("form", { class: "stack" },
+      field("Имя", pName), field("Телефон или Telegram", pPhone, "Будет подставляться в новые объявления."), field("Город", pCity), pBtn);
+    profileForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      pBtn.disabled = true;
+      const { error } = await db.auth.updateUser({ data: { name: pName.value.trim(), phone: pPhone.value.trim(), city: pCity.value.trim() } });
+      pBtn.disabled = false;
+      if (error) { toast("Не удалось сохранить: " + error.message, "error"); return; }
+      nameEl.textContent = pName.value.trim() || u.email.split("@")[0];
+      avatar.textContent = nameEl.textContent.charAt(0).toUpperCase();
+      toast("Профиль сохранён", "success");
+    });
+
+    // Пароль
+    const np1 = h("input", { type: "password", autocomplete: "new-password", placeholder: "Новый пароль", "aria-label": "Новый пароль" });
+    const np2 = h("input", { type: "password", autocomplete: "new-password", placeholder: "Повторите пароль", "aria-label": "Повторите пароль" });
+    const passBtn = h("button", { type: "submit", class: "btn btn-ghost btn-block" }, "Сменить пароль");
+    const passForm = h("form", { class: "stack" }, np1, np2, passBtn);
+    passForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (np1.value.length < 6) { toast("Пароль должен быть не короче 6 символов", "error"); return; }
+      if (np1.value !== np2.value) { toast("Пароли не совпадают", "error"); return; }
+      passBtn.disabled = true;
+      const { error } = await db.auth.updateUser({ password: np1.value });
+      passBtn.disabled = false;
+      if (error) { toast(authError(error), "error"); return; }
+      np1.value = ""; np2.value = "";
+      toast("Пароль изменён", "success");
+    });
+
+    const nameEl = h("h1", null, displayName);
+    const avatar = h("div", { class: "avatar avatar-lg", style: "--c:#0fa36b" }, displayName.charAt(0).toUpperCase());
+    const since = new Date(u.created_at).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
+      h("section", { class: "acc-head reveal" },
+        avatar,
+        h("div", { class: "acc-who" }, nameEl, h("span", { class: "muted" }, u.email), h("small", { class: "muted" }, "На сайте с " + since)),
+        h("div", { class: "acc-stats" },
+          h("div", null, statCount, h("small", null, "объявлений")),
+          h("div", null, statViews, h("small", null, "просмотров")),
+          h("a", { href: "#/favorites" }, h("b", null, String(favs.size)), h("small", null, "в избранном")))),
+      h("div", { class: "acc-layout" },
+        h("section", { class: "acc-main" },
+          h("div", { class: "section-head" }, h("h2", null, "Мои объявления"),
+            h("a", { class: "btn btn-primary btn-sm", href: "#/new" }, icon("plus"), "Подать")),
+          list),
+        h("aside", { class: "acc-side" },
+          h("section", { class: "panel reveal" }, h("h2", null, icon("user"), "Профиль"), profileForm),
+          h("section", { class: "panel reveal" }, h("h2", null, icon("shield"), "Безопасность"), passForm),
+          h("button", { type: "button", class: "btn btn-ghost btn-block danger-text", onclick: logout }, icon("logout"), "Выйти из аккаунта"))));
+    reveal(view);
+
+    const { data, error } = await db.from("listings").select(LIST_FIELDS)
+      .eq("user_id", u.id).order("created_at", { ascending: false });
+    if (!alive()) return;
+    if (error) { list.replaceChildren(errorState(error.message, () => router())); return; }
+    let rows = data || [];
+    const paintStats = () => {
+      statCount.textContent = String(rows.length);
+      statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
+    };
+    const emptyBox = () => stateBox("📭", "У вас пока нет объявлений", "Разместите первое — это займёт минуту.",
+      h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Подать объявление"));
+    const onDeleted = (it) => {
+      rows = rows.filter((r) => r.id !== it.id);
+      paintStats();
+      if (!rows.length) { list.replaceChildren(emptyBox()); reveal(list); }
+    };
+    paintStats();
+    list.replaceChildren(...(rows.length ? rows.map((r) => myRow(r, onDeleted)) : [emptyBox()]));
+    reveal(list);
   }
 
   /* ----- Избранное ----- */
@@ -867,10 +1218,11 @@
           "Товары и услуги, запрещённые законом."
         ]),
         block("info", "Как работают объявления", [
-          "Регистрация не нужна: объявление появляется сразу после публикации.",
-          "Изменить или удалить объявление самостоятельно нельзя.",
-          C.ADMIN_CONTACT ? "Чтобы удалить своё объявление, напишите администратору: " + C.ADMIN_CONTACT
-            : "Чтобы удалить объявление, нажмите «Пожаловаться» и выберите «Товар уже продан».",
+          "Смотреть объявления можно без регистрации, а подавать — после входа в аккаунт.",
+          "Объявление появляется сразу после публикации.",
+          "Изменить или удалить своё объявление можно в личном кабинете.",
+          C.ADMIN_CONTACT ? "Если забыли пароль, напишите администратору: " + C.ADMIN_CONTACT
+            : "Если забыли пароль, обратитесь к администратору сайта.",
           "Нарушающие правила объявления удаляет модератор."
         ])));
     reveal(view);
@@ -947,7 +1299,6 @@
   }
   overlay.addEventListener("click", closeLayers);
   $("#menuBtn").addEventListener("click", openDrawer);
-  $("#menuBtn2").addEventListener("click", openDrawer);
   $("#drawerClose").addEventListener("click", closeLayers);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -999,8 +1350,12 @@
     [/^\/item\/(\d+)$/, "item", pageItem],
     [/^\/new$/, "new", pageNew],
     [/^\/favorites$/, "favorites", pageFavorites],
-    [/^\/rules$/, "rules", pageRules]
+    [/^\/rules$/, "rules", pageRules],
+    [/^\/login$/, "login", pageLogin],
+    [/^\/account$/, "account", pageAccount],
+    [/^\/edit\/(\d+)$/, "edit", pageEdit]
   ];
+  const NAV_ALIAS = { login: "account", edit: "account" };
   async function router() {
     const raw = location.hash.replace(/^#/, "");
     const qi = raw.indexOf("?");
@@ -1012,7 +1367,8 @@
     closeLayers(); closeModal(); closeLightbox(true);
     let route = null, match = null;
     for (const r of ROUTES) { match = path.match(r[0]); if (match) { route = r; break; } }
-    $$("[data-nav]").forEach((a) => a.classList.toggle("active", !!route && a.dataset.nav === route[1]));
+    const navKey = route ? (NAV_ALIAS[route[1]] || route[1]) : "";
+    $$("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === navKey));
     if (!route || route[1] !== "catalog") $("#searchInput").value = "";
 
     view.replaceChildren();
@@ -1035,7 +1391,7 @@
   }
 
   /* ---------- Запуск ---------- */
-  function init() {
+  async function init() {
     $$("[data-icon]").forEach((el) => {
       if (el.tagName === "SPAN") el.classList.add("ic");
       el.innerHTML = svg(el.dataset.icon);
@@ -1049,6 +1405,27 @@
     document.body.append(h("datalist", { id: "cityList" }, C.CITIES.map((c) => h("option", { value: c }))));
     paintTheme();
     updateFavBadges();
+    $("#logoutBtn").addEventListener("click", logout);
+
+    // Вход: сессия хранится в браузере, восстанавливаем её
+    const authInUrl = /(^#|[#&])(access_token|error_description)=/.test(location.hash);
+    try { const { data } = await db.auth.getSession(); session = data.session; } catch (e) { session = null; }
+    paintAuth();
+    db.auth.onAuthStateChange((event, s) => {
+      const had = !!user();
+      session = s;
+      paintAuth();
+      if (had && !user()) {
+        const p = location.hash.replace(/^#/, "").split("?")[0];
+        if (/^\/(account|edit\/)/.test(p)) location.hash = "#/";
+      }
+    });
+    if (authInUrl) {
+      const errText = new URLSearchParams(location.hash.slice(1)).get("error_description");
+      history.replaceState(null, "", location.pathname + location.search + (user() ? "#/account" : "#/login"));
+      if (errText) toast(errText, "error");
+    }
+
     window.addEventListener("hashchange", router);
     router();
   }
