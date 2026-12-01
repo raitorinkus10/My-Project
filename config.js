@@ -16,6 +16,27 @@ window.APP_CONFIG = {
   // Сначала добавьте сервис в Supabase (Custom OAuth Providers) с таким же id,
   // потом поставьте enabled: true. Google, Facebook, Apple, Microsoft и другие
   // встроенные кнопки появляются сами, когда вы включаете их в Supabase.
+  // Тестовый режим входа: показывать все кнопки сервисов, даже неподключённые (они серые).
+  // Когда подключите нужные сервисы, поставьте false — останутся только рабочие кнопки.
+  AUTH_PREVIEW: true,
+
+  // Логотипы для кнопок входа: загрузите официальные значки сервисов в репозиторий
+  // с этими именами. Если файла нет, на кнопке будет первая буква названия.
+  AUTH_LOGOS: {
+    "google": "logo-google.svg",
+    "facebook": "logo-facebook.svg",
+    "apple": "logo-apple.svg",
+    "azure": "logo-microsoft.svg",
+    "twitter": "logo-x.svg",
+    "linkedin_oidc": "logo-linkedin.svg",
+    "github": "logo-github.svg",
+    "discord": "logo-discord.svg",
+    "custom:telegram": "logo-telegram.svg",
+    "custom:yandex": "logo-yandex.svg",
+    "custom:mailru": "logo-mailru.svg",
+    "custom:vk": "logo-vk.svg"
+  },
+
   AUTH_CUSTOM: [
     { id: "custom:telegram", name: "Telegram", color: "#229ed9", enabled: false },
     { id: "custom:yandex",   name: "Яндекс",   color: "#fc3f1d", enabled: false },

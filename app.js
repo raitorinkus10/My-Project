@@ -1001,10 +1001,22 @@
       }
     }
     const socialBtn = (p) => {
-      const b = h("button", { type: "button", class: "social-btn", style: "--c:" + p.color },
-        h("span", { class: "social-mark" }, p.name.charAt(0).toUpperCase()),
-        h("span", { class: "social-name" }, p.name, p.hint ? h("small", null, p.hint) : null));
-      b.addEventListener("click", () => oauth(p.id, b));
+      const letter = p.name.charAt(0).toUpperCase();
+      const logo = (C.AUTH_LOGOS || {})[p.id];
+      const mark = h("span", { class: "social-mark" + (logo ? " has-logo" : "") });
+      if (logo) {
+        const img = h("img", { src: logo, alt: "" });
+        img.addEventListener("error", () => { mark.classList.remove("has-logo"); mark.replaceChildren(letter); });
+        mark.append(img);
+      } else mark.append(letter);
+      const b = h("button", { type: "button", class: "social-btn" + (p.off ? " off" : ""), style: "--c:" + p.color },
+        mark,
+        h("span", { class: "social-name" }, p.name, p.hint ? h("small", null, p.hint) : null),
+        p.off ? h("span", { class: "soon" }, "скоро") : null);
+      b.addEventListener("click", () => {
+        if (p.off) { toast("Вход через " + p.name + " ещё не подключён", "error"); return; }
+        oauth(p.id, b);
+      });
       return b;
     };
 
@@ -1056,12 +1068,14 @@
     const phoneBtn = h("button", { type: "submit", class: "btn btn-primary btn-lg btn-block" }, "Получить код");
     const resend = h("button", { type: "button", class: "link switch-mode", hidden: true }, "Изменить номер");
     let sentTo = null;
+    let phoneOff = false;
     resend.addEventListener("click", () => { sentTo = null; codeField.hidden = true; resend.hidden = true; phone.disabled = false; phoneBtn.textContent = "Получить код"; setErr(""); phone.focus(); });
     const phoneForm = h("form", { class: "auth-form", novalidate: true },
       field("Номер телефона", phone, "Мы отправим SMS с кодом. Регистрация произойдёт автоматически."), codeField, phoneBtn, resend);
     phoneForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       setErr("");
+      if (phoneOff) { setErr("Вход по SMS ещё не подключён: нужен SMS-сервис в настройках Supabase."); return; }
       if (!sentTo) {
         const p = normPhone(phone.value);
         if (!p) { setErr("Введите номер в формате 069 123 456 или +373 69 123 456."); phone.focus(); return; }
@@ -1136,13 +1150,19 @@
     const st = await authSettings();
     if (!alive()) return;
     const ext = (st && st.external) || {};
-    const list = SOCIAL.filter((p) => ext[p.id] === true)
-      .concat((C.AUTH_CUSTOM || []).filter((p) => p.enabled));
+    const custom = C.AUTH_CUSTOM || [];
+    const list = C.AUTH_PREVIEW
+      // Тестовый режим: видны все кнопки, неподключённые — серые
+      ? SOCIAL.map((p) => Object.assign({}, p, { off: ext[p.id] !== true }))
+          .concat(custom.map((p) => Object.assign({}, p, { off: !p.enabled })))
+          .sort((x, y) => (x.off ? 1 : 0) - (y.off ? 1 : 0))
+      : SOCIAL.filter((p) => ext[p.id] === true).concat(custom.filter((p) => p.enabled));
     if (list.length) {
       socialBox.replaceChildren(...list.map(socialBtn));
       divider.hidden = false;
     }
     if (ext.phone === true) methodTabs.hidden = false;
+    else if (C.AUTH_PREVIEW) { methodTabs.hidden = false; phoneOff = true; }
     if (st && ext.email === false) {
       methodTabs.hidden = true;
       if (ext.phone === true) { method = "phone"; paint(); }
