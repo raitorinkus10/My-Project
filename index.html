@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Ярмарка — бесплатная площадка Молдовы: электроника, товары ручной работы, выпечка на заказ, 3D-печать, шитьё и вязание. Магазины и мастера из Кишинёва, Бельц и других городов.">
-<meta name="theme-color" content="#12355b">
+<meta name="theme-color" content="#f4f7fd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <meta property="og:site_name" content="Ярмарка">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raitorinkus10.github.io/yarmarka/">
@@ -17,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Ярмарка — электроника, ручная работа и выпечка в Молдове</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312355b'/%3E%3Cpath d='M25.5 17.3 17.3 25.5a2 2 0 0 1-2.8 0L7 18V7h11l7.5 7.5a2 2 0 0 1 0 2.8z' fill='%23ffc629'/%3E%3Ccircle cx='11.5' cy='11.5' r='1.8' fill='%2312355b'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232155e6'/%3E%3Cpath d='M9.5 12.5h13l-1 11.2a1.6 1.6 0 0 1-1.6 1.5h-7.8a1.6 1.6 0 0 1-1.6-1.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M13 14.5v-3.2a3 3 0 0 1 6 0v3.2' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
   (function () {
     try {
@@ -28,115 +30,134 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="base.css?v=6">
-<link rel="stylesheet" href="layout.css?v=6">
-<link rel="stylesheet" href="components.css?v=6">
-<link rel="stylesheet" href="pages.css?v=6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="base.css?v=7">
+<link rel="stylesheet" href="layout.css?v=7">
+<link rel="stylesheet" href="components.css?v=7">
+<link rel="stylesheet" href="pages.css?v=7">
 </head>
 <body>
 
 <button class="skip" type="button" onclick="document.getElementById('view').focus()">К содержанию</button>
 
 <header class="hd" id="topbar">
-  <div class="hd-bar">
-    <div class="container hd-row">
-      <button class="hd-menu" id="menuBtn" type="button" aria-label="Открыть каталог"><span data-icon="menu"></span><span class="hd-menu-t">Каталог</span></button>
+  <div class="hd-row">
+    <div class="hd-brand">
+      <button class="hd-menu" id="menuBtn" type="button" aria-label="Открыть меню" aria-controls="drawer"><span data-icon="menu"></span></button>
       <a class="logo" href="#/" aria-label="На главную">
-        <span class="logo-mark" data-icon="tag"></span>
-        <span class="logo-text" data-site-name>Ярмарка</span>
+        <span class="logo-mark" data-icon="bag"></span>
+        <span class="logo-words">
+          <span class="logo-text" data-site-name>Ярмарка</span>
+          <span class="logo-slogan" data-site-slogan>Покупай. Продавай. Развивайся.</span>
+        </span>
       </a>
-      <form class="search" id="searchForm" role="search">
-        <span class="search-ic" data-icon="search"></span>
-        <input id="searchInput" type="search" placeholder="Поиск товаров" autocomplete="off" enterkeyhint="search" aria-label="Поиск товаров">
-        <button class="search-btn" type="submit">Найти</button>
-      </form>
-      <nav class="hd-acts" aria-label="Быстрые ссылки">
-        <a class="hd-link" href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><span class="hd-link-t">Избранное</span><span class="badge" data-fav-count hidden></span></a>
-        <a class="hd-link" href="#/account" data-nav="account"><span data-icon="user"></span><span class="hd-link-t" data-auth-label>Войти</span></a>
-        <button class="hd-link theme-btn" id="themeBtn" type="button" aria-label="Сменить тему"></button>
-        <a class="btn btn-accent hd-sell" href="#/new" data-nav="new"><span data-icon="plus"></span><span>Разместить</span></a>
-      </nav>
     </div>
+    <form class="search" id="searchForm" role="search">
+      <button class="search-ic" type="submit" aria-label="Найти" data-icon="search"></button>
+      <input id="searchInput" type="search" placeholder="Поиск товаров, продавцов…" autocomplete="off" enterkeyhint="search" aria-label="Поиск товаров">
+      <button class="search-filter" id="searchFilter" type="button" aria-label="Фильтры" title="Фильтры" data-icon="sliders"></button>
+    </form>
+    <nav class="hd-acts" aria-label="Быстрые ссылки">
+      <button class="theme-toggle" id="themeBtn" type="button" aria-label="Сменить тему">
+        <span class="tt-knob" aria-hidden="true"></span>
+        <span class="tt-ic tt-sun" data-icon="sun"></span>
+        <span class="tt-ic tt-moon" data-icon="moon"></span>
+      </button>
+      <a class="hd-ic hd-fav" href="#/favorites" data-nav="favorites" aria-label="Избранное" title="Избранное"><span data-icon="heart"></span><span class="badge" data-fav-count hidden></span></a>
+      <a class="btn btn-accent hd-sell" href="#/new" data-nav="new"><span data-icon="plus"></span><span class="hd-sell-t">Разместить</span></a>
+      <a class="hd-ic hd-user" href="#/account" data-nav="account" id="hdUser" aria-label="Войти" title="Личный кабинет"><span data-icon="user"></span></a>
+    </nav>
   </div>
-  <nav class="hd-cats" aria-label="Категории"><div class="container hd-cats-row" id="hdrCats"></div></nav>
 </header>
 
 <div class="overlay" id="overlay"></div>
 
-<aside class="drawer" id="drawer" aria-label="Каталог">
-  <div class="drawer-head">
-    <a class="logo" href="#/">
-      <span class="logo-mark" data-icon="tag"></span>
-      <span class="logo-text" data-site-name>Ярмарка</span>
-    </a>
-    <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть" data-icon="close"></button>
-  </div>
-  <div class="drawer-body">
-    <div class="drawer-user" id="drawerUser" hidden></div>
-    <a class="btn btn-accent btn-block" href="#/new"><span data-icon="plus"></span>Разместить объявление</a>
-    <h2 class="drawer-title">Каталог</h2>
-    <nav class="drawer-cats" id="drawerCats"></nav>
-    <h2 class="drawer-title">Разделы</h2>
-    <nav class="drawer-nav">
-      <a href="#/" data-nav="home"><span data-icon="home"></span>Главная</a>
-      <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span>Все товары</a>
-      <a href="#/catalog?avail=order"><span data-icon="clock"></span>Товары на заказ</a>
-      <a href="#/catalog?sale=1"><span data-icon="percent"></span>Со скидкой</a>
-      <a href="#/account" data-nav="account"><span data-icon="user"></span><span data-auth-label>Войти</span></a>
-      <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span>Избранное<span class="badge" data-fav-count hidden></span></a>
-      <a href="#/rules" data-nav="rules"><span data-icon="shield"></span>Правила и безопасность</a>
-      <button type="button" id="logoutBtn" class="drawer-logout" hidden><span data-icon="logout"></span>Выйти</button>
-    </nav>
-  </div>
-</aside>
-
-<main class="container" id="view" tabindex="-1"></main>
-
-<footer class="ft">
-  <div class="container ft-grid">
-    <div class="ft-brand">
+<div class="app">
+  <aside class="side" id="drawer" aria-label="Меню и категории">
+    <div class="side-head">
       <a class="logo" href="#/">
-        <span class="logo-mark" data-icon="tag"></span>
-        <span class="logo-text" data-site-name>Ярмарка</span>
+        <span class="logo-mark" data-icon="bag"></span>
+        <span class="logo-words"><span class="logo-text" data-site-name>Ярмарка</span><span class="logo-slogan" data-site-slogan></span></span>
       </a>
-      <p>Площадка для покупки и продажи товаров в Молдове: электроника, ручная работа, выпечка и вещи на заказ. Размещение бесплатное.</p>
+      <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть меню" data-icon="close"></button>
     </div>
-    <div class="ft-col ft-col-wide">
-      <h2>Категории</h2>
-      <ul id="footerCats" class="ft-cats"></ul>
+    <div class="side-body">
+      <div class="side-user only-drawer" id="drawerUser" hidden></div>
+      <nav class="side-nav" aria-label="Разделы">
+        <a class="side-link" href="#/" data-nav="home"><span data-icon="home"></span><span>Главная</span></a>
+        <a class="side-link" href="#/catalog" data-side-all><span data-icon="grid"></span><span>Все товары</span></a>
+        <details class="side-group" open>
+          <summary class="side-link"><span data-icon="layers"></span><span>Категории</span><span class="side-chev" data-icon="down"></span></summary>
+          <div class="side-cats" id="sideCats"></div>
+        </details>
+        <div class="side-sep" role="separator"></div>
+        <a class="side-link" href="#/catalog?avail=order" data-side-order><span data-icon="clock"></span><span>Сделано на заказ</span></a>
+        <a class="side-link" href="#/catalog?sale=1" data-side-sale><span data-icon="percent"></span><span>Со скидкой</span></a>
+        <a class="side-link" href="#/catalog?seller=business" data-side-biz><span data-icon="shop"></span><span>Магазины</span></a>
+        <div class="side-sep only-drawer" role="separator"></div>
+        <a class="side-link only-drawer" href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><span>Избранное</span><span class="badge" data-fav-count hidden></span></a>
+        <a class="side-link only-drawer" href="#/account" data-nav="account"><span data-icon="user"></span><span data-auth-label>Войти</span></a>
+        <a class="side-link only-drawer" href="#/rules" data-nav="rules"><span data-icon="shield"></span><span>Правила и безопасность</span></a>
+        <button type="button" id="logoutBtn" class="side-link side-logout only-drawer" hidden><span data-icon="logout"></span><span>Выйти</span></button>
+      </nav>
+      <a class="side-promo" href="#/new">
+        <span class="side-promo-ic" data-icon="crown"></span>
+        <b>Начните продавать</b>
+        <small>Бесплатно и без комиссий</small>
+        <span class="side-promo-go" data-icon="arrow"></span>
+      </a>
     </div>
-    <div class="ft-col">
-      <h2>Покупателям</h2>
-      <ul>
-        <li><a href="#/catalog">Все товары</a></li>
-        <li><a href="#/catalog?avail=order">Товары на заказ</a></li>
-        <li><a href="#/catalog?sale=1">Со скидкой</a></li>
-        <li><a href="#/favorites">Избранное</a></li>
-        <li><a href="#/rules">Правила и безопасность</a></li>
-      </ul>
-    </div>
-    <div class="ft-col">
-      <h2>Продавцам</h2>
-      <ul>
-        <li><a href="#/new">Разместить объявление</a></li>
-        <li><a href="#/account">Личный кабинет</a></li>
-        <li><a href="#/catalog?seller=business">Магазины и мастерские</a></li>
-        <li><a href="#/privacy">Конфиденциальность</a></li>
-      </ul>
-    </div>
+  </aside>
+
+  <div class="main-col">
+    <main id="view" tabindex="-1"></main>
+
+    <footer class="ft">
+      <div class="ft-grid">
+        <div class="ft-brand">
+          <a class="logo" href="#/">
+            <span class="logo-mark" data-icon="bag"></span>
+            <span class="logo-words"><span class="logo-text" data-site-name>Ярмарка</span><span class="logo-slogan" data-site-slogan></span></span>
+          </a>
+          <p>Площадка для покупки и продажи товаров в Молдове: электроника, ручная работа, выпечка и вещи на заказ. Размещение бесплатное.</p>
+        </div>
+        <div class="ft-col ft-col-wide">
+          <h2>Категории</h2>
+          <ul id="footerCats" class="ft-cats"></ul>
+        </div>
+        <div class="ft-col">
+          <h2>Покупателям</h2>
+          <ul>
+            <li><a href="#/catalog">Все товары</a></li>
+            <li><a href="#/catalog?avail=order">Товары на заказ</a></li>
+            <li><a href="#/catalog?sale=1">Со скидкой</a></li>
+            <li><a href="#/favorites">Избранное</a></li>
+            <li><a href="#/rules">Правила и безопасность</a></li>
+          </ul>
+        </div>
+        <div class="ft-col">
+          <h2>Продавцам</h2>
+          <ul>
+            <li><a href="#/new">Разместить объявление</a></li>
+            <li><a href="#/account">Личный кабинет</a></li>
+            <li><a href="#/catalog?seller=business">Магазины и мастерские</a></li>
+            <li><a href="#/privacy">Конфиденциальность</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ft-bottom">
+        <span>© <span id="year"></span> <span data-site-name>Ярмарка</span>, Молдова</span>
+        <span>Не переводите предоплату незнакомым людям.</span>
+        <span class="ver">Версия 7</span>
+      </div>
+    </footer>
   </div>
-  <div class="container ft-bottom">
-    <span>© <span id="year"></span> <span data-site-name>Ярмарка</span>, Молдова</span>
-    <span>Не переводите предоплату незнакомым людям.</span>
-    <span class="ver">Версия 6</span>
-  </div>
-</footer>
+</div>
 
 <nav class="bottom-nav" aria-label="Нижнее меню">
   <a href="#/" data-nav="home"><span data-icon="home"></span><small>Главная</small></a>
   <a href="#/catalog" data-nav="catalog"><span data-icon="grid"></span><small>Каталог</small></a>
-  <a href="#/new" class="bn-add" data-nav="new"><span data-icon="plus"></span><small>Разместить</small></a>
+  <a href="#/new" class="bn-add" data-nav="new" aria-label="Разместить объявление"><span data-icon="plus"></span><small>Разместить</small></a>
   <a href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><small>Избранное</small><span class="badge" data-fav-count hidden></span></a>
   <a href="#/account" data-nav="account"><span data-icon="user"></span><small data-auth-label>Войти</small></a>
 </nav>
@@ -147,7 +168,7 @@
 <div class="modal-wrap" id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
