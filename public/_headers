@@ -1,0 +1,9 @@
+# Заголовки безопасности для всех файлов сайта (ответы серверной части ставят свои, см. worker/http.js).
+# Content-Security-Policy: скрипты загружаются только с самого сайта, стили и шрифты — с сайта и Google Fonts,
+# запросы идут только к своему серверу и к базе Supabase. Встроенные скрипты и стили в разметке запрещены.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://kwgtwhonqvnhnhqgpdem.supabase.co wss://kwgtwhonqvnhnhqgpdem.supabase.co; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

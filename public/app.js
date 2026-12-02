@@ -104,6 +104,7 @@
         if (k === "class") el.className = v;
         else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
         else if (PROPS.includes(k)) el[k] = v;
+        else if (k === "style") el.style.cssText = String(v);
         else el.setAttribute(k, v === true ? "" : String(v));
       }
     }
@@ -144,6 +145,9 @@
   // Сайт сам замечает, применено ли оно: признак хранится в браузере и перепроверяется при каждом открытии.
   const DB13 = store.get("db13", false) === true;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
+  // Серверная часть сайта (Cloudflare Workers, папка worker/). Есть не на каждом адресе: на GitHub Pages её нет.
+  // Сайт сам проверяет это при открытии и запоминает ответ; всё, что зависит от сервера, без него работает по-старому.
+  let API = store.get("api", false) === true;
   const LIST_FIELDS = "id,created_at,user_id,title,price,old_price,currency,category,subcategory,availability,make_days,city,photos,condition,views";
   const SELLER_COLS = "nickname,display_name,account_type,business_kind,company_name";
   const LIST_SELECT = LIST_FIELDS + ",seller:profiles(" + SELLER_COLS + ")";
@@ -394,9 +398,12 @@
   }
   // Плавная смена содержимого: старый экран растворяется, новый поднимается (View Transitions API).
   // Без поддержки в браузере или при «уменьшить движение» — обычная отрисовка.
+  // themeBusy: идёт смена темы с эффектом круга. Новый переход поверх этой анимации роняет вкладку в Chromium,
+  // поэтому, пока она не закончилась, страница и тема меняются сразу, без перехода.
+  let themeBusy = false, themeTurn = 0, themeVt = null;
   function swapPage(apply, plain) {
     const soft = () => { apply(); view.classList.remove("page-in"); void view.offsetWidth; view.classList.add("page-in"); return Promise.resolve(); };
-    if (plain || !document.startViewTransition || calm.matches || document.visibilityState !== "visible") return soft();
+    if (plain || themeBusy || !document.startViewTransition || calm.matches || document.visibilityState !== "visible") return soft();
     let vt;
     try { vt = document.startViewTransition(apply); } catch (e) { return soft(); }
     vt.ready.catch(() => {});
@@ -1056,8 +1063,13 @@
     return wrap;
   }
 
-  async function share(it) {
-    const url = location.href;
+  // Ссылка на страницу сайта для отправки другим людям. С серверной частью она короткая (/item/123, /u/ник):
+  // по такой ссылке мессенджеры показывают карточку с названием, ценой и фото. Без сервера — обычный адрес с «#».
+  function shareUrl(path) {
+    return API ? location.origin + "/" + path : location.origin + location.pathname + "#/" + path;
+  }
+  async function share(it, path) {
+    const url = path ? shareUrl(path) : location.href;
     try {
       if (navigator.share) { await navigator.share({ title: it.title, text: it.text || (it.title + " — " + fmtPrice(it)), url }); return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
@@ -1171,7 +1183,7 @@
       contactBox,
       h("div", { class: "row-actions" },
         favButton(it.id, true),
-        h("button", { type: "button", class: "btn btn-ghost", onclick: () => share(it) }, icon("share"), "Поделиться")),
+        h("button", { type: "button", class: "btn btn-ghost", onclick: () => share(it, "item/" + it.id) }, icon("share"), "Поделиться")),
       h("p", { class: "buy-note" }, icon("shield"), "Оплата и получение — напрямую у продавца. Не переводите предоплату."));
 
     const sellerCard = h("div", { class: "panel seller-card" },
@@ -2364,7 +2376,7 @@
               isBiz && p.display_name ? h("span", null, icon("user"), "Контактное лицо: " + p.display_name) : null)),
           h("div", { class: "profile-actions" },
             isMe ? h("a", { class: "btn btn-ghost", href: "#/account?tab=profile" }, icon("pencil"), "Редактировать") : null,
-            h("button", { type: "button", class: "btn btn-ghost", onclick: () => share({ title: sellerTitle(p), text: sellerTitle(p) + " на " + C.SITE_NAME }) }, icon("share"), "Поделиться"))),
+            h("button", { type: "button", class: "btn btn-ghost", onclick: () => share({ title: sellerTitle(p), text: sellerTitle(p) + " на " + C.SITE_NAME }, "u/" + p.nickname) }, icon("share"), "Поделиться"))),
         ratingBox),
       p.bio ? h("section", { class: "panel profile-bio reveal" }, h("h2", null, isBiz ? "О компании" : "О себе"), h("p", { class: "desc" }, p.bio)) : "",
       h("div", { class: "ptabs" }, goodsTab, revTab),
@@ -2641,8 +2653,7 @@
     return parts.join(" + ") || "—";
   }
   function orderText(items) {
-    const base = location.origin + location.pathname + "#/item/";
-    const lines = items.map((it, i) => (i + 1) + ". " + it.title + " — " + fmtPrice(it) + "\n   " + base + it.id);
+    const lines = items.map((it, i) => (i + 1) + ". " + it.title + " — " + fmtPrice(it) + "\n   " + shareUrl("item/" + it.id));
     return "Здравствуйте! Пишу с сайта «" + C.SITE_NAME + "». Хочу купить:\n" + lines.join("\n") +
       "\nИтого: " + sumText(items) + "\nТовары ещё в наличии? Как удобнее забрать?";
   }
@@ -3004,8 +3015,21 @@
       try { localStorage.setItem("theme", t); } catch (e) {}
       paintTheme();
     };
-    const done = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching", "theme-vt")));
-    if (!fancyTheme()) { apply(); done(); return; }
+    // Если тему переключили ещё раз, пока шла прошлая смена, порядок наводит только последняя.
+    // Классы снимаются строго после конца перехода.
+    const turn = ++themeTurn;
+    const done = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (turn !== themeTurn) return;
+      root.classList.remove("theme-switching", "theme-vt");
+      themeBusy = false;
+    }));
+    // Второе нажатие во время эффекта круга меняет тему сразу, без нового перехода
+    if (themeBusy || !fancyTheme()) {
+      apply();
+      (themeVt ? themeVt.finished.catch(() => {}) : Promise.resolve()).then(done);
+      return;
+    }
+    themeBusy = true;
     const r = themeBtn.getBoundingClientRect();
     const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
     const end = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
@@ -3013,13 +3037,14 @@
     let vt;
     const t0 = performance.now();
     try { vt = document.startViewTransition(apply); } catch (e) { apply(); done(); return; }
+    themeVt = vt;
     vt.ready.then(() => {
       // Если устройство готовило эффект слишком долго, дальше тема меняется мгновенно
       if (performance.now() - t0 > 180) store.set("themeFast", true);
       root.animate({ clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + end + "px at " + x + "px " + y + "px)"] },
         { duration: 520, easing: "cubic-bezier(0.3, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" });
     }).catch(() => {});
-    vt.finished.catch(() => {}).then(done);
+    vt.finished.catch(() => {}).then(() => { if (themeVt === vt) themeVt = null; done(); });
   });
 
   $("#searchForm").addEventListener("submit", (e) => {
@@ -3189,6 +3214,8 @@
     $$("[data-site-name]").forEach((el) => { el.textContent = C.SITE_NAME; });
     $$("[data-site-letter]").forEach((el) => { el.textContent = C.SITE_NAME.charAt(0).toUpperCase(); });
     $("#year").textContent = String(new Date().getFullYear());
+    const skip = $(".skip");
+    if (skip) skip.addEventListener("click", () => view.focus());
     $$("[data-site-slogan]").forEach((el) => { el.textContent = C.SLOGAN || ""; });
     // Подборки под шапкой
     $("#hdLinks").replaceChildren(
@@ -3216,6 +3243,15 @@
         if (!once) location.reload();
       }
     }, () => {});
+
+    // Есть ли у этого адреса серверная часть. Сбой сети ответом не считается: остаётся прежнее значение.
+    fetch("api/health", { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok || r.status === 404 ? r.json().catch(() => ({})) : null))
+      .then((j) => {
+        if (!j) return;
+        const ok = j.ok === true && j.service === "yarmarka";
+        if (ok !== API) { API = ok; store.set("api", ok); }
+      }, () => {});
 
     // Вход: сессия хранится в браузере, восстанавливаем её
     const authInUrl = /(^#|[#&])(access_token|error_description|error)=/.test(location.hash) ||

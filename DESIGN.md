@@ -2,7 +2,7 @@
 name: Ярмарка
 version: 13
 description: Объёмный мягкий дизайн торговой площадки Молдовы. Светлая тема — воздух и насыщенный синий, тёмная — графит и золото. Скруглённые слои с тенями, стекло, плавное движение.
-source: base.css (токены), layout.css, components.css, pages.css
+source: public/base.css (токены), public/layout.css, public/components.css, public/pages.css
 colors:
   light:
     bg: "#f3f5fa"
@@ -60,7 +60,7 @@ motion:
   reveal: "0.7s, translateY 22px + scale 0.98 → 0, по очереди"
   page: "View Transitions: старый экран 0.22s растворяется, новый 0.42s поднимается"
   theme: "на компьютере с мышью новая тема раскрывается кругом от кнопки (0.52s); на телефонах мгновенно; переходы на момент смены отключены"
-  library: "Motion (vendor/motion-mini.js): animate, inView, stagger"
+  library: "Motion (public/vendor/motion-mini.js): animate, inView, stagger"
 breakpoints: [1279px, 1099px, 899px, 759px]
 ---
 
@@ -169,7 +169,7 @@ breakpoints: [1279px, 1099px, 899px, 759px]
 
 ## 9. Agent Prompt Guide: как просить ИИ
 
-Стек: обычные HTML, CSS и JavaScript без сборки и без React; данные в Supabase; сайт на GitHub Pages. Tailwind не используется: советы с классами Tailwind переводить в CSS с токенами из `base.css`.
+Стек: обычные HTML, CSS и JavaScript без сборки и без React; данные в Supabase; сайт на Cloudflare Workers (файлы сайта — в папке `public/`). Tailwind не используется: советы с классами Tailwind переводить в CSS с токенами из `base.css`.
 
 Перед правкой интерфейса:
 1. Прочитать этот файл.

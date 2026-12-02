@@ -800,3 +800,8 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .float { display: none; }
   body[data-route="item"] .ft { margin-bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
+
+/* =================== Страница «не найдено» (404.html) =================== */
+.lost .wrap { padding-top: clamp(24px, 12vh, 120px); padding-bottom: 48px; }
+.lost .state { max-width: 720px; margin: 0 auto; }
+.lost .state h1 { font-size: clamp(24px, 4vw, 34px); }

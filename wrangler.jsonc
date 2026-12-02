@@ -1,0 +1,46 @@
+// Настройки размещения на Cloudflare Workers.
+// Cloudflare сам читает этот файл при каждой выкладке (после отправки в ветку main).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Имя проекта в Cloudflare. От него зависит адрес сайта: yarmarka.<ваш-поддомен>.workers.dev
+  "name": "yarmarka",
+  // Серверная часть (см. комментарии в самом файле)
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  // Адрес yarmarka.<поддомен>.workers.dev и отдельные адреса для проверки версий до выкладки
+  "workers_dev": true,
+  "preview_urls": true,
+  // Предпросмотр веток (Cloudflare собирает его командой «npx wrangler preview»). Настройки основного сайта
+  // предпросмотру не передаются, поэтому открытые значения из "vars" здесь повторены — держите их одинаковыми.
+  "previews": {
+    "version_metadata": { "binding": "CF_VERSION_METADATA" },
+    "observability": { "enabled": true },
+    "vars": {
+      "SITE_NAME": "Ярмарка",
+      "SUPABASE_URL": "https://kwgtwhonqvnhnhqgpdem.supabase.co",
+      "SUPABASE_KEY": "sb_publishable_CQky8A3fIDl8aG9nwqwHpg_20H5yKUn"
+    }
+  },
+  // Переменные, добавленные вручную в панели Cloudflare, при выкладке не стираются
+  "keep_vars": true,
+  "assets": {
+    // Наружу публикуется только папка public/ — тесты, скрипты базы и заметки туда не попадают
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Адрес без файла отдаёт public/404.html с кодом 404
+    "not_found_handling": "404-page",
+    // Только эти адреса обрабатывает серверная часть; всё остальное Cloudflare отдаёт как обычные файлы
+    "run_worker_first": ["/api", "/api/*", "/item/*", "/u/*"]
+  },
+  // Номер выложенной версии: его показывает /api/health
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // Журнал запросов и ошибок сервера в панели Cloudflare
+  "observability": { "enabled": true },
+  // Открытые настройки сервера. Значения совпадают с public/config.js (это проверяет tests/worker.js).
+  // Секретные ключи сюда не пишут: их задают в панели Cloudflare (Settings → Variables and Secrets).
+  "vars": {
+    "SITE_NAME": "Ярмарка",
+    "SUPABASE_URL": "https://kwgtwhonqvnhnhqgpdem.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_CQky8A3fIDl8aG9nwqwHpg_20H5yKUn"
+  }
+}
