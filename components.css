@@ -74,7 +74,7 @@ a.card:hover .card-title { text-decoration: underline; text-underline-offset: 3p
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1;
   background: var(--surface); color: var(--ink);
 }
-.flag.sale { background: var(--red); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 12px; }
+.flag.sale { background: var(--red-fill); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 12px; }
 .flag.top { background: var(--ink); color: var(--bg); }
 
 .fav-btn {
@@ -165,7 +165,7 @@ a.card:hover .card-title { text-decoration: underline; text-underline-offset: 3p
 .tag .ic { width: 14px; height: 14px; }
 .tag-stock, .tag-new { color: var(--ok); border-color: currentColor; }
 .tag-order { color: var(--ink); border-color: var(--ink); }
-.tag-sale { background: var(--red); border-color: var(--red); color: #fff; }
+.tag-sale { background: var(--red-fill); border-color: var(--red-fill); color: #fff; }
 
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
 .chips-label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }

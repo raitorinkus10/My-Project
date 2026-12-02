@@ -178,10 +178,10 @@
 @media (max-width: 1099px) {
   .hd-row { column-gap: 12px; }
   .hd-act { min-width: 48px; }
-  .hd-act small { display: none; }
+  .hd-act small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hd-act .badge { top: 8px; }
   .cat-btn { padding: 0 14px; }
-  .cat-btn-t { display: none; }
+  .cat-btn-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .search-go { padding: 0 18px; }
   .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -200,7 +200,7 @@
   .search { grid-area: search; }
   .hd-cart, .hd-user, .hd-sell { display: none; }
   .search-go { width: 48px; padding: 0; }
-  .search-go-t { display: none; }
+  .search-go-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .search-go-ic { display: inline-flex !important; width: 20px; height: 20px; }
   .search-filter { width: 42px; }
   .search input { padding: 0 12px !important; }

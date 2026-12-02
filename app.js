@@ -292,18 +292,42 @@
     setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, 2800);
   }
 
-  /* ---------- Плавное появление при прокрутке ---------- */
-  const io = "IntersectionObserver" in window
-    ? new IntersectionObserver((entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      }), { rootMargin: "0px 0px -30px 0px" })
-    : null;
+  /* ---------- Плавное появление при прокрутке (Motion, vendor/motion-mini.js) ----------
+     Без Motion или при «уменьшить движение» в системе всё просто видно сразу. */
+  const calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  const EASE = [0.22, 1, 0.36, 1];
+  const canAnimate = () => !!(window.Motion && !calm.matches);
+  let rvQueue = [], rvFrame = 0;
+  function settle(els) { els.forEach((el) => { el.style.opacity = ""; el.style.transform = ""; }); }
+  function rvFlush() {
+    rvFrame = 0;
+    const batch = rvQueue; rvQueue = [];
+    const M = window.Motion;
+    M.animate(batch, { opacity: [0, 1], transform: ["translateY(14px)", "none"] },
+      { duration: 0.5, ease: EASE, delay: M.stagger(Math.min(0.05, 0.3 / batch.length)) })
+      .finished.then(() => settle(batch), () => settle(batch));
+  }
   function reveal(root) {
     rateCards();
-    $$(".reveal:not(.in)", root).forEach((el, i) => {
-      el.style.setProperty("--d", (i % 8) * 45 + "ms");
-      if (io) io.observe(el); else el.classList.add("in");
-    });
+    const els = $$(".reveal:not(.in)", root);
+    els.forEach((el) => el.classList.add("in"));
+    if (!els.length || !canAnimate()) return;
+    els.forEach((el) => { el.style.opacity = "0"; });
+    window.Motion.inView(els, (el) => {
+      rvQueue.push(el);
+      if (!rvFrame) rvFrame = requestAnimationFrame(rvFlush);
+    }, { margin: "0px 0px -30px 0px" });
+  }
+  // Первый экран главной: строки слогана поднимаются по очереди, список категорий проявляется.
+  function introHero(hero) {
+    if (!canAnimate()) return;
+    const M = window.Motion;
+    const lines = $$(".hero-title > span", hero), rows = $$(".hero-index a", hero);
+    lines.concat(rows).forEach((el) => { el.style.opacity = "0"; });
+    M.animate(lines, { opacity: [0, 1], transform: ["translateY(0.3em)", "none"] }, { duration: 0.7, ease: EASE, delay: M.stagger(0.1) })
+      .finished.then(() => settle(lines), () => settle(lines));
+    M.animate(rows, { opacity: [0, 1] }, { duration: 0.4, ease: "ease-out", delay: M.stagger(0.03, { startDelay: 0.2 }) })
+      .finished.then(() => settle(rows), () => settle(rows));
   }
 
   /* ---------- Избранное ---------- */
@@ -672,6 +696,7 @@
       ].map(([t, d], i) => h("li", { class: "step" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
 
     view.append(hero, ticker, salesSec, orderedSec, feedSec, cta, shopsSec, steps);
+    introHero(hero);
     reveal(view);
 
     const fill = (res, body, sec) => {

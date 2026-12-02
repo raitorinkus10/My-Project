@@ -160,7 +160,7 @@
 .item-price { font-size: 42px; font-weight: 900; }
 .item-price.soft { font-size: 26px; }
 .item-old { color: var(--muted); font-size: 16px; }
-.card-disc.big { font-size: 13px; padding: 4px 8px; background: var(--red); color: #fff; align-self: center; }
+.card-disc.big { font-size: 13px; padding: 4px 8px; background: var(--red-fill); color: #fff; align-self: center; }
 .item-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .cart-btn .ic { width: 18px; height: 18px; }
 .cart-btn.on, .buy-bar-cart.on { background: var(--surface) !important; color: var(--ink) !important; border-color: var(--ink) !important; }
@@ -208,9 +208,10 @@ a.seller:hover .seller-info b { text-decoration: underline; text-underline-offse
 .g-nav:hover { background: var(--ink); color: var(--bg); }
 .g-nav.prev { left: 0; }
 .g-nav.next { right: 0; }
-.g-dots { position: absolute; left: 0; right: 0; bottom: 14px; display: none; justify-content: center; gap: 6px; }
-.g-dots button { width: 16px; height: 2px; background: rgba(0, 0, 0, 0.25); }
-.g-dots button.on { background: var(--ink); }
+.g-dots { position: absolute; left: 0; right: 0; bottom: 1px; display: none; justify-content: center; }
+.g-dots button { position: relative; width: 28px; height: 28px; }
+.g-dots button::before { content: ""; position: absolute; left: 6px; right: 6px; top: 13px; height: 2px; background: rgba(0, 0, 0, 0.25); }
+.g-dots button.on::before { background: var(--ink); }
 .g-counter { position: absolute; top: 0; right: 0; padding: 6px 10px; background: var(--surface); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 .g-thumbs { display: flex; flex-direction: column; gap: 8px; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
 .g-thumbs::-webkit-scrollbar { display: none; }
@@ -242,7 +243,7 @@ a.seller:hover .seller-info b { text-decoration: underline; text-underline-offse
 .cart-group-head .avatar { background: var(--surface); border: 1px solid var(--line); }
 .cart-price { display: flex; flex-direction: column; align-items: flex-end; }
 .cart-actions { display: flex; }
-.cart-actions .fav-btn { position: static; background: none; width: 42px; height: 42px; }
+.cart-actions .fav-btn { position: relative; background: none; width: 42px; height: 42px; }
 .cart-group-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 20px; border-top: 1px solid var(--line); }
 .cart-group-foot > span { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .cart-group-foot b { font-family: var(--font-d); font-size: 22px; font-weight: 900; color: var(--text); letter-spacing: -0.01em; text-transform: none; margin-left: 6px; }
@@ -621,3 +622,21 @@ a.seller:hover .seller-info b { text-decoration: underline; text-underline-offse
 
 /* Короткие числовые поля не растягиваем на всю ширину */
 .new-form input[type="number"] { max-width: 240px; }
+
+/* ---------- Сенсорные экраны: зона нажатия не меньше 44×44 px, поля 16 px (правила UI/UX Pro Max) ---------- */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea, .sort select { font-size: 16px; }
+  .btn, .btn-sm, .toolbar > .btn { min-height: 44px; }
+  .icon-btn, .search-filter, .to-top, .rail-btn, .star-input button { min-width: 44px; min-height: 44px; }
+  .seg-tab, .seg span, .card-cart, .sort select, .hero-index a, .auth-tabs .tab { min-height: 44px; }
+  .fav-btn::after, .avatar-btn::after { content: ""; position: absolute; inset: -6px; }
+  .avatar-btn::after { inset: -8px; }
+  .link, .hi-more { position: relative; }
+  .link::after, .hi-more::after { content: ""; position: absolute; inset: -13px -4px; }
+  .cat-card-subs a { padding: 13px 0; }
+  .ft-col li { margin-bottom: 0; }
+  .ft-col a { display: inline-block; padding: 12px 0; }
+}
+@media (pointer: coarse) and (max-width: 1279px) {
+  .my-actions .btn-sm { width: 44px; }
+}
