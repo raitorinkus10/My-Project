@@ -40,6 +40,8 @@ function svgFor(id) {
 }
 
 function strip(x) { const o = Object.assign({}, x); delete o._art; return o; }
+// Варианты одного товара (обновление базы №17): у телефона — память и цвет, у платья — размеры без своей цены
+L.forEach((x) => { x.variants = x.id === 3 ? [{ n: "128 ГБ, синий" }, { n: "256 ГБ, синий", p: 16999 }, { n: "256 ГБ, чёрный", p: 16999 }, { n: "512 ГБ, чёрный", p: 19999 }] : x.id === 9 ? [{ n: "S" }, { n: "M" }, { n: "L" }] : []; });
 // Что тест отправил в хранилище фото (общее для одной страницы)
 function freshState() { return { log: [], reviews: [
   { id: 1, created_at: iso(30), role: "seller", rating: 5, text: "Быстро и вежливо, товар как на фото.", author_id: "u-priv", guest_name: null, target_id: "u-shop-a", author: priv },
@@ -56,10 +58,11 @@ async function install(page, opts = {}) {
   page.__store = st;
   // По умолчанию тесты идут на «новой» базе (обновление №13 применено); keepFlag — признак в браузере задаёт сам тест
   // opts.db — номер обновления базы (по умолчанию 16, самое новое); opts.oldDb — база вообще без обновлений
-  const dbv = opts.oldDb ? 0 : (opts.db || 16);
+  const dbv = opts.oldDb ? 0 : (opts.db || 17);
   if (!opts.oldDb && !opts.keepFlag) await page.addInitScript((v) => { try {
     if (localStorage.getItem('db13') === null) localStorage.setItem('db13', 'true');
     if (v >= 16 && localStorage.getItem('db16') === null) localStorage.setItem('db16', 'true');
+    if (v >= 17 && localStorage.getItem('db17') === null) localStorage.setItem('db17', 'true');
   } catch (e) {} }, dbv);
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   // Загрузка фото в хранилище: запоминаем, что и какого размера отправлено
@@ -106,6 +109,7 @@ async function install(page, opts = {}) {
     let rows = [];
     if (table === "listings" && !empty) {
       rows = L.filter((x) => !(opts.removed || []).includes(x.id)).map(strip);
+      if (dbv < 17) rows.forEach((r) => { delete r.variants; });
       // Фото нового формата (два размера) у товара №1
       if (opts.r2) rows = rows.map((r) => (r.id === 1 ? Object.assign({}, r, { photos: ["demo/1-r2.webp"] }) : r));
       const eq = (k) => { const v = q.get(k); return v && v.startsWith("eq.") ? v.slice(3) : null; };

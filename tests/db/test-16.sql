@@ -75,7 +75,7 @@ set role anon;
 select case when payment_info like 'Карта MAIB%' then 'PASS C4: покупатель без входа видит реквизиты продавца' else 'FAIL C4' end from public.profiles where id = '00000000-0000-0000-0000-00000000000b';
 
 -- D. Номера объявлений без пропусков
-select case when public.db_version() = 16 then 'PASS D1: номер обновления 16' else 'FAIL D1' end;
+select case when public.db_version() >= 16 then 'PASS D1: номер обновления 16 или новее' else 'FAIL D1' end;
 reset role;
 select case when string_agg(id || ':' || public.listing_no(l.id), ',' order by id) = '1:1,2:2' then 'PASS D2: два объявления — номера 1 и 2' else 'FAIL D2' end from public.listings l;
 insert into public.listings (id, user_id, title) values (7, '00000000-0000-0000-0000-00000000000b', 'Третье'), (12, '00000000-0000-0000-0000-00000000000c', 'Четвёртое');

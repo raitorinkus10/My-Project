@@ -147,15 +147,17 @@
   // Обновление базы №16 (supabase/update-16-reviews-payments.sql): отзывы без входа, реквизиты продавца,
   // номер объявления без пропусков. Без него сайт работает по-старому.
   const DB16 = store.get("db16", false) === true;
+  // Обновление базы №17 (supabase/update-17-variants.sql): варианты товара в одном объявлении.
+  const DB17 = store.get("db17", false) === true;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
   // Серверная часть сайта (Cloudflare Workers, папка worker/). Есть не на каждом адресе: на GitHub Pages её нет.
   // Сайт сам проверяет это при открытии и запоминает ответ; всё, что зависит от сервера, без него работает по-старому.
   let API = store.get("api", false) === true;
-  const LIST_FIELDS = "id,created_at,user_id,title,price,old_price,currency,category,subcategory,availability,make_days,city,photos,condition,views";
+  const LIST_FIELDS = "id,created_at,user_id,title,price,old_price,currency,category,subcategory,availability,make_days,city,photos,condition,views" + (DB17 ? ",variants" : "");
   const SELLER_COLS = "nickname,display_name,account_type,business_kind,company_name";
   const PAY_COL = DB16 ? ",payment_info" : "";
   const LIST_SELECT = LIST_FIELDS + ",seller:profiles(" + SELLER_COLS + ")";
-  const ITEM_SELECT = "id,created_at,updated_at,user_id,title,description,price,old_price,currency,category,subcategory,availability,make_days,attrs,city,photos,views,condition,seller_name,contact_visibility," +
+  const ITEM_SELECT = "id,created_at,updated_at,user_id,title,description,price,old_price,currency,category,subcategory,availability,make_days,attrs,city,photos,views,condition,seller_name,contact_visibility," + (DB17 ? "variants," : "") +
     "seller:profiles(id,created_at,avatar,city," + SELLER_COLS + PAY_COL + ")";
   const PROFILE_FIELDS = "id,created_at,nickname,display_name,bio,account_type,business_kind,company_name,city,avatar,contact_visibility" + PAY_COL;
   const KIND = { shop: "Магазин", company: "Компания", manufacturer: "Производитель" };
@@ -295,9 +297,42 @@
   }
   function fmtMoney(v, cur) { return fmtNum(v) + " " + (CUR[cur] || cur); }
   // Цена: число крупно, валюта мельче
-  function priceNode(it, cls) {
+  function priceNode(it, cls, from) {
     if (it.price === null || it.price === undefined || !isFinite(it.price)) return h("span", { class: cls + " soft" }, "Договорная");
-    return h("span", { class: cls + (discountOf(it) > 0 ? " sale" : "") }, fmtNum(it.price), h("small", null, CUR[it.currency] || it.currency));
+    return h("span", { class: cls + (discountOf(it) > 0 ? " sale" : "") }, from ? h("small", { class: "price-from" }, "от") : null,
+      fmtNum(it.price), h("small", null, CUR[it.currency] || it.currency));
+  }
+  // Варианты одного товара (цвет, память, размер…): [{ n: "12/512 Black", p: 14999 }]. p — своя цена, если она отличается.
+  const hasPrice = (v) => !!v && v.p !== null && v.p !== undefined && v.p !== "" && isFinite(Number(v.p));
+  function variantsOf(it) {
+    return Array.isArray(it && it.variants) ? it.variants.filter((v) => v && typeof v.n === "string" && v.n.trim()) : [];
+  }
+  // Объявление «глазами» выбранного варианта: со своей ценой, если она у варианта есть
+  function withVariant(it, name) {
+    const v = variantsOf(it).find((x) => x.n === name);
+    if (!hasPrice(v) || Number(v.p) === Number(it.price)) return it;
+    return Object.assign({}, it, { price: Number(v.p), old_price: null });
+  }
+  // Самая низкая цена среди вариантов, если цены разные (для подписи «от …» на карточке); иначе null
+  function minVariantPrice(it) {
+    const ps = variantsOf(it).filter(hasPrice).map((v) => Number(v.p));
+    if (!ps.length) return null;
+    const all = it.price === null || it.price === undefined ? ps : ps.concat(Number(it.price));
+    const mn = Math.min(...all);
+    return Math.max(...all) > mn ? mn : null;
+  }
+  const clampQty = (n) => Math.min(99, Math.max(1, Math.round(Number(n)) || 1));
+  // Счётчик количества: − 1 +
+  function qtyStepper(value, onChange) {
+    let q = clampQty(value);
+    const out = h("output", { class: "qty-n", "aria-live": "polite" }, String(q));
+    const dec = h("button", { type: "button", class: "qty-b", "aria-label": "Меньше" }, "−");
+    const inc = h("button", { type: "button", class: "qty-b", "aria-label": "Больше" }, "+");
+    const set = (n) => { q = clampQty(n); out.textContent = String(q); dec.disabled = q <= 1; inc.disabled = q >= 99; onChange(q); };
+    dec.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); set(q - 1); });
+    inc.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); set(q + 1); });
+    dec.disabled = q <= 1;
+    return h("div", { class: "qty", role: "group", "aria-label": "Количество" }, dec, out, inc);
   }
   function clean(s, max) { return String(s || "").replace(/[%,()*\\:"'.]/g, " ").replace(/\s+/g, " ").trim().slice(0, max || 60); }
   function uid() {
@@ -417,7 +452,7 @@
   // Счётчик в шапке «подпрыгивает», когда число меняется
   function paintBadge(sel, n) {
     $$(sel).forEach((b) => {
-      const t = n ? String(n) : "";
+      const t = n ? (n > 99 ? "99+" : String(n)) : "";
       if (n && b.textContent !== t) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
       b.textContent = t; b.hidden = !n;
     });
@@ -451,27 +486,48 @@
   }
 
   /* ---------- Корзина: хранится в браузере, заказ оформляется напрямую у продавца ---------- */
-  let cart = store.get("cart", []).map(Number).filter((n) => n > 0);
+  // Корзина — список строк: объявление, выбранный вариант и количество.
+  // Старый формат (просто номера объявлений) читается как «без варианта, 1 шт.».
+  let cart = (Array.isArray(store.get("cart", [])) ? store.get("cart", []) : [])
+    .map((x) => (x && typeof x === "object" ? { id: Number(x.id), v: String(x.v || ""), q: Math.min(99, Math.max(1, Math.round(Number(x.q)) || 1)) } : { id: Number(x), v: "", q: 1 }))
+    .filter((l) => l.id > 0);
   function saveCart() { store.set("cart", cart); updateCartBadges(); }
-  function inCart(id) { return cart.includes(id); }
-  function addToCart(id) { if (!inCart(id)) { cart.push(id); saveCart(); } }
-  function removeFromCart(id) { cart = cart.filter((x) => x !== id); saveCart(); }
-  function updateCartBadges() {
-    paintBadge("[data-cart-count]", cart.length);
+  const cartLine = (id, v) => cart.find((l) => l.id === id && l.v === (v || ""));
+  // Без варианта — «есть ли это объявление в корзине вообще»; с вариантом — именно эта строка
+  function inCart(id, v) { return v === undefined ? cart.some((l) => l.id === id) : !!cartLine(id, v); }
+  function addToCart(id, v, q) {
+    const l = cartLine(id, v);
+    if (l) l.q = Math.min(99, Math.max(1, Math.round(Number(q)) || l.q)); else cart.push({ id, v: v || "", q: Math.min(99, Math.max(1, Math.round(Number(q)) || 1)) });
+    saveCart();
   }
-  function cartButton(it, cls) {
+  function removeFromCart(id, v) { cart = cart.filter((l) => !(l.id === id && (v === undefined || l.v === v))); saveCart(); }
+  function updateCartBadges() {
+    paintBadge("[data-cart-count]", cart.reduce((n, l) => n + l.q, 0));
+  }
+  // pick() — выбранные вариант и количество (на странице товара). На карточках в каталоге выбора нет:
+  // если у товара есть варианты, кнопка ведёт на его страницу.
+  function cartButton(it, cls, pick) {
     const b = h("button", { type: "button", class: cls || "card-cart" });
+    const choose = !pick && variantsOf(it).length > 0;
+    const sel = () => (pick ? pick() : { v: "", q: 1 });
     const paint = () => {
-      const on = inCart(it.id);
+      const on = pick ? inCart(it.id, sel().v) : inCart(it.id);
       b.classList.toggle("on", on);
+      if (choose && !on) {
+        b.replaceChildren(icon("grid"), h("span", null, "Выбрать"));
+        b.setAttribute("aria-label", "Выбрать вариант товара");
+        return;
+      }
       b.replaceChildren(icon(on ? "check" : "cart"), h("span", null, on ? "В корзине" : "В корзину"));
       b.setAttribute("aria-label", on ? "Товар в корзине, открыть корзину" : "Добавить в корзину");
     };
     paint();
+    b.repaint = paint;
     b.addEventListener("click", (e) => {
       e.preventDefault(); e.stopPropagation();
-      if (inCart(it.id)) { location.hash = "#/cart"; return; }
-      addToCart(it.id);
+      if (pick ? inCart(it.id, sel().v) : inCart(it.id)) { location.hash = "#/cart"; return; }
+      if (choose) { location.hash = "#/item/" + it.id; return; }
+      addToCart(it.id, sel().v, sel().q);
       paint();
       b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
       toast("Товар в корзине. Оформите его у продавца", "success");
@@ -521,7 +577,8 @@
     const days = it.make_days ? it.make_days + " " + plural(it.make_days, "день", "дня", "дней") : "";
     return h("a", { class: "card reveal", href: "#/item/" + it.id }, media,
       h("div", { class: "card-body" },
-        h("div", { class: "card-price-row" }, priceNode(it, "card-price"),
+        h("div", { class: "card-price-row" }, minVariantPrice(it) === null ? priceNode(it, "card-price")
+          : priceNode(Object.assign({}, it, { price: minVariantPrice(it), old_price: null }), "card-price", true),
           disc > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : null),
         h("div", { class: "card-title" }, it.title),
         h("div", { class: "card-meta" },
@@ -1128,7 +1185,6 @@
     const photos = it.photos || [];
     document.title = it.title.slice(0, 60) + " — " + (it.price === null ? "договорная" : fmtPrice(it)) +
       (it.availability === "order" ? ", на заказ" : "") + " — " + (it.city || "Молдова") + " | " + C.SITE_NAME;
-    const disc = discountOf(it);
 
     // Просмотры: считаем один раз за сессию
     let views = it.views || 0;
@@ -1204,10 +1260,43 @@
       h("div", { class: "item-sec-head" }, h("h2", null, "Отзывы о продавце"), h("a", { class: "link", href: sellerLink }, "Все отзывы", icon("arrow"))),
       reviewsBox, reviewBtn) : null;
 
-    const priceRow = h("div", { class: "item-price-row" },
-      priceNode(it, "item-price"),
-      disc > 0 ? h("s", { class: "item-old" }, fmtMoney(it.old_price, it.currency)) : null,
-      disc > 0 ? h("span", { class: "card-disc big" }, "−" + disc + "%") : null);
+    // Вариант и количество. У варианта может быть своя цена: тогда она показывается вместо основной.
+    const vars = variantsOf(it);
+    let pickV = vars.length ? vars[0].n : "", pickQ = 1;
+    const pick = () => ({ v: pickV, q: pickQ });
+    const priceRow = h("div", { class: "item-price-row" });
+    const barPrice = h("div", { class: "buy-bar-price" });
+    const cartBtns = [];
+    const paintPrice = () => {
+      const x = withVariant(it, pickV), d = discountOf(x);
+      priceRow.replaceChildren(...[priceNode(x, "item-price"),
+        d > 0 ? h("s", { class: "item-old" }, fmtMoney(x.old_price, x.currency)) : null,
+        d > 0 ? h("span", { class: "card-disc big" }, "−" + d + "%") : null].filter(Boolean));
+      barPrice.replaceChildren(...[priceNode(x, "bar-price"), d > 0 ? h("s", null, fmtMoney(x.old_price, x.currency)) : null].filter(Boolean));
+    };
+    paintPrice();
+    const varName = h("b", null, pickV);
+    // Если хоть у одного варианта своя цена, цену показывают все плитки (у остальных — цена объявления)
+    const anyVarPrice = vars.some(hasPrice);
+    const chipPrice = (v) => (hasPrice(v) ? v.p : hasPrice({ p: it.price }) ? it.price : null);
+    const varChips = vars.map((v) => {
+      const cp = anyVarPrice ? chipPrice(v) : null;
+      const b = h("button", { type: "button", class: "var-chip", role: "radio", "aria-checked": v.n === pickV ? "true" : "false" },
+        h("span", null, v.n), cp !== null ? h("small", null, fmtMoney(cp, it.currency)) : null);
+      b.addEventListener("click", () => {
+        pickV = v.n;
+        varChips.forEach((x) => x.setAttribute("aria-checked", x === b ? "true" : "false"));
+        varName.textContent = pickV;
+        paintPrice();
+        cartBtns.forEach((x) => x.repaint());
+      });
+      return b;
+    });
+    const varBox = vars.length ? h("div", { class: "var-box" },
+      h("div", { class: "var-label" }, "Вариант: ", varName),
+      h("div", { class: "var-list", role: "radiogroup", "aria-label": "Вариант товара" }, varChips)) : null;
+    const qtyBox = mine ? null : h("div", { class: "qty-row" }, h("span", null, "Количество"), qtyStepper(1, (n) => { pickQ = n; }));
+    const mkCart = (cls) => { const b = cartButton(it, cls, pick); cartBtns.push(b); return b; };
 
     const buyPanel = h("div", { class: "panel buy-panel" },
       priceRow,
@@ -1217,7 +1306,8 @@
           : h("span", { class: "tag tag-stock" }, icon("check"), "В наличии"),
         it.condition ? h("span", { class: "tag" }, it.condition === "new" ? "Новое" : "Б/у") : null,
         it.city ? h("span", { class: "tag" }, icon("pin"), it.city) : null),
-      mine ? null : cartButton(it, "btn btn-primary btn-lg btn-block cart-btn"),
+      varBox, qtyBox,
+      mine ? null : mkCart("btn btn-primary btn-lg btn-block cart-btn"),
       contactBox,
       h("div", { class: "row-actions" },
         favButton(it.id, true),
@@ -1260,9 +1350,9 @@
 
     // Панель покупки внизу экрана на телефоне
     const buyBar = mine ? null : h("div", { class: "buy-bar" },
-      h("div", { class: "buy-bar-price" }, priceNode(it, "bar-price"), disc > 0 ? h("s", null, fmtMoney(it.old_price, it.currency)) : null),
+      barPrice,
       h("button", { type: "button", class: "btn btn-line buy-bar-call", "aria-label": "Показать контакт", onclick: () => { scrollTo(buyPanel)(); revealContact(); } }, icon("phone")),
-      cartButton(it, "btn btn-primary buy-bar-cart"));
+      mkCart("btn btn-primary buy-bar-cart"));
 
     const similar = h("div", { class: "rail" }, skeletons(6));
     const similarArrows = railArrows(similar);
@@ -1389,7 +1479,8 @@
         subcategory: existing.subcategory || "", availability: existing.availability || "stock",
         make_days: existing.make_days ? String(existing.make_days) : "",
         old_price: existing.old_price === null || existing.old_price === undefined ? "" : String(existing.old_price),
-        attrs: existing.attrs && typeof existing.attrs === "object" ? existing.attrs : {}
+        attrs: existing.attrs && typeof existing.attrs === "object" ? existing.attrs : {},
+        variants: variantsOf(existing)
       };
     } else {
       const u0 = user();
@@ -1504,6 +1595,26 @@
 
     const errBox = h("div", { class: "form-error", role: "alert" });
     const progress = h("div", { class: "progress", hidden: true }, h("div", { class: "progress-bar" }), h("span", null, ""));
+    // Варианты одного товара: каждая строка — название и, если нужно, своя цена
+    const varRows = h("div", { class: "var-rows" });
+    const addVar = h("button", { type: "button", class: "btn btn-soft btn-sm" }, icon("plus"), "Добавить вариант");
+    const varRow = (v) => {
+      const n = h("input", { class: "var-name", maxlength: 40, placeholder: "Например: 12/512 Black", value: (v && v.n) || "", "aria-label": "Название варианта" });
+      const pr = h("input", { class: "var-price", inputmode: "decimal", placeholder: "Цена, если другая", value: hasPrice(v) ? String(v.p) : "", "aria-label": "Цена варианта" });
+      const del = h("button", { type: "button", class: "icon-btn", "aria-label": "Убрать вариант", title: "Убрать вариант" }, icon("trash"));
+      const row = h("div", { class: "var-row" }, n, pr, del);
+      del.addEventListener("click", () => { row.remove(); addVar.hidden = false; form.dispatchEvent(new Event("input", { bubbles: true })); });
+      return row;
+    };
+    const readVars = () => $$(".var-row", varRows).map((r) => ({ n: $(".var-name", r).value.trim(), p: $(".var-price", r).value.trim() })).filter((v) => v.n);
+    (Array.isArray(init.variants) ? init.variants : []).slice(0, 30).forEach((v) => varRows.append(varRow(v)));
+    addVar.addEventListener("click", () => {
+      if (varRows.children.length >= 30) return;
+      const r = varRow(); varRows.append(r); $(".var-name", r).focus();
+      addVar.hidden = varRows.children.length >= 30;
+    });
+    const varsField = DB17 ? field("Варианты товара", h("div", { class: "var-edit" }, varRows, addVar),
+      "Несколько цветов, размеров или комплектаций? Перечислите их здесь, а не отдельными объявлениями: покупатель выберет нужный на странице товара.") : null;
     const submitBtn = h("button", { type: "submit", class: "btn btn-accent btn-lg btn-block" }, isEdit ? "Сохранить изменения" : "Опубликовать объявление");
 
     const step = (n, t, ...body) => h("section", { class: "form-step reveal" },
@@ -1525,7 +1636,8 @@
       step(3, "Цена",
         h("div", { class: "price-row" }, price, seg("currency", [["MDL", "MDL"], ["EUR", "€"], ["USD", "$"]], init.currency || "MDL")),
         h("label", { class: "check" }, negotiable, h("span", null, "Договорная цена")),
-        field("Старая цена", oldPrice, "Если цена снижена, укажите прежнюю — на карточке появится скидка «−20%».")),
+        field("Старая цена", oldPrice, "Если цена снижена, укажите прежнюю — на карточке появится скидка «−20%»."),
+        varsField),
       step(4, "Описание", desc),
       step(5, "Контакты",
         field("Телефон или Telegram *", contact, "Покупатели увидят его после нажатия «Показать контакт»."),
@@ -1581,7 +1693,7 @@
           price: price.value, currency: fd.get("currency") || "MDL", negotiable: negotiable.checked,
           description: desc.value, contact: contact.value, city: city.value, contact_visibility: fd.get("contact_visibility") || "all",
           subcategory: subSel.value, availability: fd.get("availability") || "stock", make_days: makeDays.value,
-          old_price: oldPrice.value, attrs: attrVals
+          old_price: oldPrice.value, attrs: attrVals, variants: readVars()
         });
       });
     }
@@ -1646,6 +1758,22 @@
         if (!isFinite(op) || op < 0) return fail("Старая цена должна быть положительным числом.", oldPrice);
         if (data.price === null || op <= data.price) return fail("Старая цена должна быть больше новой. Или оставьте поле пустым.", oldPrice);
         data.old_price = op;
+      }
+      if (DB17) {
+        const out = [], seen = new Set();
+        for (const v of readVars()) {
+          const key = v.n.toLowerCase();
+          if (seen.has(key)) return fail("Варианты не должны повторяться: «" + v.n + "» указан дважды.", varRows);
+          seen.add(key);
+          const o = { n: v.n.slice(0, 40) };
+          if (v.p !== "") {
+            const vp = Number(v.p.replace(",", "."));
+            if (!isFinite(vp) || vp < 0) return fail("Цена варианта «" + v.n + "» должна быть положительным числом.", varRows);
+            o.p = vp;
+          }
+          out.push(o);
+        }
+        data.variants = out;
       }
       if (data.contact.length < 3) return fail("Укажите телефон или Telegram.", contact);
       if (!isEdit) {
@@ -2728,14 +2856,15 @@
     let deal = 0;
     items.forEach((it) => {
       if (it.price === null || it.price === undefined) { deal++; return; }
-      m.set(it.currency, (m.get(it.currency) || 0) + Number(it.price));
+      m.set(it.currency, (m.get(it.currency) || 0) + Number(it.price) * (it._q || 1));
     });
     const parts = Array.from(m, ([cur, v]) => fmtMoney(v, cur));
     if (deal) parts.push(deal + " " + plural(deal, "товар", "товара", "товаров") + " по договорённости");
     return parts.join(" + ") || "—";
   }
   function orderText(items) {
-    const lines = items.map((it, i) => (i + 1) + ". " + it.title + " — " + fmtPrice(it) + "\n   " + shareUrl("item/" + it.id));
+    const lines = items.map((it, i) => (i + 1) + ". " + it.title + (it._v ? " (" + it._v + ")" : "") + ((it._q || 1) > 1 ? " × " + it._q + " шт." : "") +
+      " — " + fmtPrice(it) + ((it._q || 1) > 1 && it.price !== null && it.price !== undefined ? " за штуку" : "") + "\n   " + shareUrl("item/" + it.id));
     return "Здравствуйте! Пишу с сайта «" + C.SITE_NAME + "». Хочу купить:\n" + lines.join("\n") +
       "\nИтого: " + sumText(items) + "\nТовары ещё в наличии? Как удобнее забрать?";
   }
@@ -2752,17 +2881,21 @@
 
     const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
     view.append(loading);
-    const { data, error } = await db.from("listings").select(CART_SELECT).in("id", cart);
+    const { data, error } = await db.from("listings").select(CART_SELECT).in("id", Array.from(new Set(cart.map((l) => l.id))));
     if (!alive()) return;
     loading.remove();
     if (error) { view.append(errorState(error.message, () => router())); return; }
     // Удалённые объявления убираем из корзины
-    const rowsIn = data.filter((d) => cart.includes(d.id));
-    const found = new Set(rowsIn.map((d) => d.id));
-    if (cart.some((id) => !found.has(id))) { cart = cart.filter((id) => found.has(id)); saveCart(); }
-    if (!rowsIn.length) { view.append(emptyBox()); reveal(view); return; }
-    const order = new Map(cart.map((id, i) => [id, i]));
-    let items = rowsIn.sort((a, b) => order.get(a.id) - order.get(b.id));
+    const byId = new Map(data.map((d) => [d.id, d]));
+    if (cart.some((l) => !byId.has(l.id))) { cart = cart.filter((l) => byId.has(l.id)); saveCart(); }
+    if (!cart.length) { view.append(emptyBox()); reveal(view); return; }
+    // Строка корзины: объявление с ценой выбранного варианта, сам вариант (_v) и количество (_q).
+    // _gone — продавец убрал этот вариант из объявления уже после того, как его положили в корзину.
+    let items = cart.map((l) => {
+      const src = byId.get(l.id);
+      const known = !l.v || variantsOf(src).some((v) => v.n === l.v);
+      return Object.assign({}, withVariant(src, l.v), { _v: l.v, _q: l.q, _gone: !known });
+    });
 
     // Сводка справа
     const sumCount = h("span"), sumTotal = h("b", { class: "sum-total" }), sumSellers = h("span");
@@ -2777,8 +2910,9 @@
         h("a", { class: "btn btn-ghost btn-block", href: "#/catalog" }, "Продолжить покупки")));
     const paintSummary = () => {
       const sellers = new Set(items.map((x) => x.user_id)).size;
-      countEl.textContent = items.length + " " + plural(items.length, "товар", "товара", "товаров");
-      sumCount.textContent = String(items.length);
+      const pcs = items.reduce((n, x) => n + (x._q || 1), 0);
+      countEl.textContent = pcs + " " + plural(pcs, "товар", "товара", "товаров");
+      sumCount.textContent = String(pcs);
       sumSellers.textContent = String(sellers);
       sumTotal.textContent = sumText(items);
     };
@@ -2812,15 +2946,21 @@
             ph ? h("img", Object.assign({ alt: "", loading: "lazy", decoding: "async" }, imgSrc(it.photos[0]))) : catIcon(c)),
           h("div", { class: "cart-info" },
             h("a", { class: "cart-title", href: "#/item/" + it.id }, it.title),
+            it._v ? h("div", { class: "cart-var" + (it._gone ? " gone" : "") }, it._gone ? "Вариант «" + it._v + "» больше не продаётся — уточните у продавца" : it._v) : null,
             h("div", { class: "cart-meta" },
               it.availability === "order" ? h("span", { class: "card-ship order" }, icon("clock"), "На заказ") : h("span", { class: "card-ship" }, icon("check"), "В наличии"),
-              it.city ? h("span", null, it.city) : null)),
+              it.city ? h("span", null, it.city) : null),
+            qtyStepper(it._q, (n) => {
+              it._q = n;
+              const l = cartLine(it.id, it._v); if (l) { l.q = n; saveCart(); }
+              paintSub(); paintSummary(); contactSlot.replaceChildren();
+            })),
           h("div", { class: "cart-price" }, priceNode(it, "card-price"), discountOf(it) > 0 ? h("s", { class: "card-old" }, fmtMoney(it.old_price, it.currency)) : null),
           h("div", { class: "cart-actions" },
             favButton(it.id),
             h("button", { type: "button", class: "icon-btn", "aria-label": "Убрать из корзины", title: "Убрать из корзины", onclick: () => {
-              removeFromCart(it.id);
-              items = items.filter((x) => x.id !== it.id);
+              removeFromCart(it.id, it._v);
+              items = items.filter((x) => x !== it);
               list.splice(list.indexOf(it), 1);
               row.remove();
               if (!list.length) group.remove(); else paintSub();
@@ -3318,9 +3458,10 @@
       const missing = !!error && (error.code === "PGRST202" || /db_version/.test(error.message || ""));
       if (error && !missing) return;
       const v = missing ? 0 : Number(data) || 0;
-      if ((v >= 13) !== DB13 || (v >= 16) !== DB16) {
+      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17) {
         store.set("db13", v >= 13);
         store.set("db16", v >= 16);
+        store.set("db17", v >= 17);
         let once = false;
         try { once = sessionStorage.getItem("db13flip") === "1"; sessionStorage.setItem("db13flip", "1"); } catch (e) { once = true; }
         if (!once) location.reload();
