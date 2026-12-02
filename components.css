@@ -78,7 +78,7 @@ a.card:hover .card-title { color: var(--brand-text); }
 .media-ph.big > .ic { width: 96px; height: 96px; padding: 26px; border-radius: 28px; }
 .media-count {
   position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 999px;
-  background: rgba(8, 12, 26, 0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: 12px; font-weight: 700;
+  background: rgba(8, 12, 26, 0.6); color: #fff; font-size: 12px; font-weight: 700;
 }
 .media-count .ic { width: 13px; height: 13px; }
 
@@ -86,17 +86,26 @@ a.card:hover .card-title { color: var(--brand-text); }
 .flag {
   display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
   font-size: 12px; font-weight: 700; line-height: 1;
-  background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #0b1020;
+  background: rgba(255, 255, 255, 0.92); color: #0b1020;
   box-shadow: 0 2px 8px -2px rgba(8, 12, 26, 0.25);
 }
 .flag.sale { background: var(--red-fill); color: #fff; font-variant-numeric: tabular-nums; font-weight: 800; }
-.flag.top { background: linear-gradient(135deg, #ffe08a, #f5b63d); color: #2a1c00; }
+.flag .ic { width: 13px; height: 13px; margin-right: 4px; }
+.flag.top { background: rgba(8, 12, 26, 0.72); color: #fff; }
+/* Оплаченное продвижение: золотая отметка и тонкое золотое кольцо вокруг карточки */
+.flag.promo { background: var(--grad-gold); color: #2a1c00; font-weight: 800; }
+.card:has(.flag.promo) { box-shadow: 0 0 0 1.5px rgba(245, 182, 61, 0.6), var(--sh-1); }
+a.card:has(.flag.promo):hover { box-shadow: 0 0 0 1.5px rgba(245, 182, 61, 0.8), var(--sh-3); }
+.promo-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.promo-chip .ic { width: 12px; height: 12px; }
+.promo-chip.on { background: var(--gold-soft); color: var(--gold-text); }
+@media (max-width: 380px) { .promo-chip { height: auto; min-height: 22px; padding: 3px 9px; white-space: normal; } }
 .flag.order { background: rgba(8, 12, 26, 0.66); color: #fff; }
 
 .fav-btn {
   position: absolute; right: 18px; top: 18px; z-index: 1; width: 38px; height: 38px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #0b1020;
+  background: rgba(255, 255, 255, 0.92); color: #0b1020;
   box-shadow: 0 2px 10px -2px rgba(8, 12, 26, 0.3);
   transition: color 0.2s, transform 0.35s var(--spring), background-color 0.2s;
 }
@@ -251,9 +260,9 @@ a.card:hover .card-title { color: var(--brand-text); }
 /* ---------- Окна ---------- */
 .modal-wrap { position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
 .modal-wrap.open { display: flex; }
-.modal-bg { position: absolute; inset: 0; background: rgba(8, 12, 26, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fade 0.3s; }
+.modal-bg { position: absolute; inset: 0; background: rgba(8, 12, 26, 0.62); animation: fade 0.3s; }
 .modal {
-  position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto;
+  position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto;
   background: var(--surface); border-radius: 28px; padding: 28px; box-shadow: var(--pop);
   display: flex; flex-direction: column; gap: 16px; animation: slide-up 0.45s var(--ease);
 }
@@ -268,7 +277,7 @@ a.card:hover .card-title { color: var(--brand-text); }
 .radio:has(input:checked) { background: var(--brand-soft); color: var(--brand-text); }
 
 /* ---------- Просмотр фото ---------- */
-.lightbox { position: fixed; inset: 0; z-index: 220; background: rgba(4, 6, 12, 0.96); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); display: none; }
+.lightbox { position: fixed; inset: 0; z-index: 220; background: rgba(4, 6, 12, 0.96); display: none; }
 .lightbox.open { display: block; animation: fade 0.3s; }
 .lb-track { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .lb-track::-webkit-scrollbar { display: none; }
@@ -320,12 +329,12 @@ a.review-author:hover b { color: var(--brand-text); }
 @media (max-width: 899px) {
   .rail-arrows { display: none !important; }
   /* Ленты доходят до самого края экрана */
-  .rail { margin: -10px -16px -24px; padding: 10px 16px 24px; scroll-padding: 0 16px; }
-  .subnav { margin: -4px -16px 16px; padding: 4px 16px; }
+  .rail { margin: -10px calc(-1 * var(--gutter)) -24px; padding: 10px var(--gutter) 24px; scroll-padding: 0 var(--gutter); }
+  .subnav { margin: -4px calc(-1 * var(--gutter)) 16px; padding: 4px var(--gutter); }
 }
 @media (max-width: 759px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
-  .rail { --w: 46%; gap: 10px; margin: -10px -16px -24px; padding: 10px 16px 24px; scroll-padding: 0 16px; }
+  .rail { --w: 46%; gap: 10px; }
   .card { padding: 6px; border-radius: 20px; }
   .card-media, .card.skeleton .card-media { border-radius: 15px; }
   .card-price { font-size: 17.5px; }

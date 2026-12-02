@@ -2,7 +2,7 @@
    Каркас: шапка, подборки, каталог-панель, подвал, нижнее меню
    ========================================================= */
 
-.wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 32px; }
+.wrap { width: 100%; max-width: clamp(1440px, 80vw, 1920px); margin: 0 auto; padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); }
 #view { flex: 1 0 auto; padding-top: 20px; padding-bottom: 80px; min-width: 0; }
 
 /* ---------- Шапка: матовое стекло ---------- */
@@ -98,11 +98,13 @@
 
 /* ---------- Затемнение ---------- */
 .overlay {
-  position: fixed; inset: 0; z-index: 110; background: rgba(8, 12, 26, 0.5);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  position: fixed; inset: 0; z-index: 110; background: rgba(8, 12, 26, 0.58);
   opacity: 0; pointer-events: none; transition: opacity 0.35s var(--ease);
 }
 .overlay.show { opacity: 1; pointer-events: auto; }
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .overlay { background: rgba(8, 12, 26, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+}
 
 /* ---------- Каталог: плавающая панель слева ---------- */
 .drawer {
@@ -164,11 +166,11 @@
 }
 .ft::before {
   content: ""; position: absolute; left: -10%; top: -220px; width: 60%; height: 440px; pointer-events: none;
-  background: radial-gradient(closest-side, var(--aur-1), transparent 70%); opacity: 0.32; filter: blur(40px);
+  background: radial-gradient(closest-side, var(--aur-1), transparent); opacity: 0.3;
 }
 .ft::after {
   content: ""; position: absolute; right: -8%; bottom: -260px; width: 46%; height: 440px; pointer-events: none;
-  background: radial-gradient(closest-side, var(--aur-3), transparent 70%); opacity: 0.16; filter: blur(50px);
+  background: radial-gradient(closest-side, var(--aur-3), transparent); opacity: 0.15;
 }
 .ft > .wrap { position: relative; z-index: 1; }
 :root[data-theme="dark"] .ft { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
@@ -202,7 +204,7 @@
 .toast {
   display: flex; align-items: center; gap: 10px; padding: 13px 20px 13px 14px; border-radius: 999px;
   background: rgba(13, 18, 34, 0.94); color: #fff; font-size: 14px; font-weight: 600; box-shadow: var(--pop);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+
   opacity: 0; transform: translateY(16px) scale(0.92); transition: opacity 0.3s, transform 0.45s var(--spring);
 }
 .toast.show { opacity: 1; transform: none; }
@@ -213,7 +215,7 @@
 .to-top {
   position: fixed; right: 24px; bottom: 28px; z-index: 40; width: 48px; height: 48px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sh-2); color: var(--ink);
+  background: var(--glass); box-shadow: var(--sh-2); color: var(--ink);
   opacity: 0; transform: translateY(12px) scale(0.9); pointer-events: none;
   transition: opacity 0.3s, transform 0.4s var(--spring), background-color 0.2s, color 0.2s;
 }
@@ -238,8 +240,7 @@
 }
 
 @media (max-width: 899px) {
-  :root { --hd-h: 60px; }
-  .wrap { padding: 0 16px; }
+  :root { --hd-h: 60px; --gutter: 16px; }
   .hd { top: -56px; }
   .hd-row {
     grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "logo logo acts" "cat search search";
@@ -258,7 +259,7 @@
   .logo-mark { width: 36px; height: 36px; padding: 8px; border-radius: 12px; }
   .logo-text { font-size: 20px; }
   .logo-slogan { display: block; }
-  .hd-links-row { height: 50px; margin: 0 -16px; padding: 0 16px; }
+  .hd-links-row { height: 50px; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
   .hl { height: 34px; padding: 0 12px; font-size: 13.5px; }
 
   .drawer { top: 8px; left: 8px; bottom: 8px; width: min(410px, calc(100vw - 16px)); border-radius: 26px; }
@@ -305,4 +306,29 @@
 }
 @media (max-width: 370px) {
   .logo-slogan { display: none !important; }
+}
+
+/* ---------- Самые узкие экраны (обложки складных телефонов, 280–340 px) ---------- */
+@media (max-width: 340px) {
+  :root { --gutter: 12px; }
+  .bottom-nav small { font-size: 9.5px; }
+  .bottom-nav > * > .ic { width: 38px; padding: 4px 8px; }
+}
+
+/* ---------- Телефон в альбомной ориентации: шапка в одну строку, компактное меню ---------- */
+@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+  .hd { top: 0; }
+  .hd-row { grid-template-columns: auto 44px minmax(0, 1fr) auto; grid-template-areas: "logo cat search acts"; padding-top: 6px; padding-bottom: 6px; row-gap: 0; }
+  .logo-words { display: none; }
+  .cat-btn, .search { height: 44px; }
+  .hd-links-row { height: 42px; }
+  .bottom-nav { left: 50%; right: auto; width: min(420px, calc(100vw - 20px)); margin-left: max(-210px, calc(-50vw + 10px)); bottom: calc(6px + env(safe-area-inset-bottom)); border-radius: 20px; }
+  .bottom-nav > a, .bottom-nav > button { height: 46px; }
+  .bottom-nav small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bottom-nav .badge { top: 2px; }
+  .dock-scrim { height: calc(66px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .to-top { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .ft { margin-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .drawer-head { height: 52px; }
 }
