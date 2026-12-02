@@ -52,20 +52,23 @@ window.APP_CONFIG = {
 
   // Слайды баннера на главной (листаются сами каждые 6,5 секунды).
   // Заголовок = title + accent (выделен цветом) + after (необязательно).
-  // icons — картинки витрины: [в центре, слева, справа, летает слева, летает справа].
+  // art — иллюстрации витрины: [в центре, слева, справа]. Доступны: phone, headphones, watch,
+  //   laptop, gamepad, bag, cake, ring, candle, yarn, cube, tshirt, plant, blocks, palette,
+  //   bottle, gift, tag, store.
+  // tone — цвет фона слайда: blue, violet, peach, mint.
   BANNERS: [
-    { kicker: "Площадка для покупателей и производителей", title: "Лучшие товары", accent: "от мастеров", after: "и магазинов",
+    { tone: "blue", kicker: "Площадка для покупателей и производителей", title: "Лучшие товары", accent: "от мастеров", after: "и магазинов",
       text: "Электроника, ручная работа и выпечка — напрямую от продавцов Молдовы.",
-      button: "Перейти к покупкам", link: "#/catalog", icons: ["📱", "🎧", "⌚", "🛍️", "✨"] },
-    { kicker: "Больше возможностей", title: "Покупайте", accent: "с комфортом",
-      text: "Поиск, фильтры и избранное. С продавцом договариваетесь напрямую.",
-      button: "Перейти к покупкам", link: "#/catalog", icons: ["💻", "🎮", "🎧", "❤️", "🔍"] },
-    { kicker: "Ручная работа", title: "Вещи с душой", accent: "от мастеров Молдовы",
+      button: "Перейти к покупкам", link: "#/catalog", art: ["phone", "headphones", "watch"] },
+    { tone: "violet", kicker: "Больше возможностей", title: "Покупайте", accent: "с комфортом",
+      text: "Поиск, фильтры, избранное и корзина. С продавцом договариваетесь напрямую.",
+      button: "Перейти к покупкам", link: "#/catalog", art: ["laptop", "gamepad", "headphones"] },
+    { tone: "peach", kicker: "Ручная работа", title: "Вещи с душой", accent: "от мастеров Молдовы",
       text: "Украшения, декор, свечи и подарки — от тех, кто их делает.",
-      button: "Смотреть ручную работу", link: "#/catalog?cat=handmade", icons: ["🧸", "💍", "🕯️", "🧶", "🎁"] },
-    { kicker: "Сделано на заказ", title: "Торты, 3D-печать", accent: "и шитьё под вас",
+      button: "Смотреть ручную работу", link: "#/catalog?cat=handmade", art: ["ring", "candle", "gift"] },
+    { tone: "mint", kicker: "Сделано на заказ", title: "Торты, 3D-печать", accent: "и шитьё под вас",
       text: "Опишите, что нужно, — мастер сделает к нужной дате.",
-      button: "Товары на заказ", link: "#/catalog?avail=order", icons: ["🎂", "🖨️", "🧵", "🧁", "🐉"] }
+      button: "Товары на заказ", link: "#/catalog?avail=order", art: ["cake", "cube", "yarn"] }
   ],
 
   // Категории. id должен совпадать с разрешёнными в базе.
