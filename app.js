@@ -303,12 +303,13 @@
     rvFrame = 0;
     const batch = rvQueue; rvQueue = [];
     const M = window.Motion;
-    M.animate(batch, { opacity: [0, 1], transform: ["translateY(14px)", "none"] },
-      { duration: 0.5, ease: EASE, delay: M.stagger(Math.min(0.05, 0.3 / batch.length)) })
+    M.animate(batch, { opacity: [0, 1], transform: ["translateY(22px) scale(0.98)", "none"] },
+      { duration: 0.7, ease: EASE, delay: M.stagger(Math.min(0.06, 0.36 / batch.length)) })
       .finished.then(() => settle(batch), () => settle(batch));
   }
   function reveal(root) {
     rateCards();
+    sweepImages(root);
     const els = $$(".reveal:not(.in)", root);
     els.forEach((el) => el.classList.add("in"));
     if (!els.length || !canAnimate()) return;
@@ -318,16 +319,60 @@
       if (!rvFrame) rvFrame = requestAnimationFrame(rvFlush);
     }, { margin: "0px 0px -30px 0px" });
   }
-  // Первый экран главной: строки слогана поднимаются по очереди, список категорий проявляется.
+  // Запускает появление группы элементов и убирает служебные стили после него
+  function playIn(els, frames, opts) {
+    if (!els.length) return;
+    els.forEach((el) => { el.style.opacity = "0"; });
+    window.Motion.animate(els, frames, opts).finished.then(() => settle(els), () => settle(els));
+  }
+  // Первый экран главной: слоган поднимается построчно, затем текст, кнопки и стеклянная панель категорий
   function introHero(hero) {
     if (!canAnimate()) return;
-    const M = window.Motion;
-    const lines = $$(".hero-title > span", hero), rows = $$(".hero-index a", hero);
-    lines.concat(rows).forEach((el) => { el.style.opacity = "0"; });
-    M.animate(lines, { opacity: [0, 1], transform: ["translateY(0.3em)", "none"] }, { duration: 0.7, ease: EASE, delay: M.stagger(0.1) })
-      .finished.then(() => settle(lines), () => settle(lines));
-    M.animate(rows, { opacity: [0, 1] }, { duration: 0.4, ease: "ease-out", delay: M.stagger(0.03, { startDelay: 0.2 }) })
-      .finished.then(() => settle(rows), () => settle(rows));
+    const st = window.Motion.stagger;
+    const rise = (px) => ({ opacity: [0, 1], transform: ["translateY(" + px + "px)", "none"] });
+    playIn($$(".hero-chip", hero), rise(12), { duration: 0.6, ease: EASE });
+    playIn($$(".hero-title > span", hero), { opacity: [0, 1], transform: ["translateY(0.45em) rotate(1.5deg)", "none"] }, { duration: 0.9, ease: EASE, delay: st(0.1, { startDelay: 0.08 }) });
+    playIn($$(".hero-text, .hero-actions, .hero-tags", hero), rise(18), { duration: 0.7, ease: EASE, delay: st(0.09, { startDelay: 0.38 }) });
+    playIn($$(".hero-cats", hero), { opacity: [0, 1], transform: ["translateY(36px) scale(0.96)", "none"] }, { duration: 1, ease: EASE, delay: 0.2 });
+    playIn($$(".hc", hero), { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, { duration: 0.5, ease: EASE, delay: st(0.035, { startDelay: 0.45 }) });
+    playIn($$(".float", hero), { opacity: [0, 1] }, { duration: 0.6, ease: "ease-out", delay: st(0.15, { startDelay: 0.85 }) });
+  }
+  // Лёгкий параллакс первого экрана за курсором (только мышь)
+  function heroParallax(hero) {
+    if (!canAnimate() || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let raf = 0, x = 0, y = 0;
+    hero.addEventListener("pointermove", (e) => {
+      const r = hero.getBoundingClientRect();
+      x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; hero.style.setProperty("--px", x.toFixed(3)); hero.style.setProperty("--py", y.toFixed(3)); });
+    });
+    hero.addEventListener("pointerleave", () => { hero.style.setProperty("--px", "0"); hero.style.setProperty("--py", "0"); });
+  }
+  // Фото проявляются, когда загрузились (класс .loaded); без скрипта они видны сразу
+  document.documentElement.classList.add("js-img");
+  document.addEventListener("load", (e) => { const t = e.target; if (t && t.tagName === "IMG") t.classList.add("loaded"); }, true);
+  function sweepImages(root) {
+    $$("img:not(.loaded)", root || document).forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add("loaded"); });
+  }
+  // Плавная смена содержимого: старый экран растворяется, новый поднимается (View Transitions API).
+  // Без поддержки в браузере или при «уменьшить движение» — обычная отрисовка.
+  function swapPage(apply, plain) {
+    const soft = () => { apply(); view.classList.remove("page-in"); void view.offsetWidth; view.classList.add("page-in"); return Promise.resolve(); };
+    if (plain || !document.startViewTransition || calm.matches || document.visibilityState !== "visible") return soft();
+    let vt;
+    try { vt = document.startViewTransition(apply); } catch (e) { return soft(); }
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+    return vt.updateCallbackDone.catch(() => {});
+  }
+  // Счётчик в шапке «подпрыгивает», когда число меняется
+  function paintBadge(sel, n) {
+    $$(sel).forEach((b) => {
+      const t = n ? String(n) : "";
+      if (n && b.textContent !== t) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
+      b.textContent = t; b.hidden = !n;
+    });
   }
 
   /* ---------- Избранное ---------- */
@@ -335,7 +380,7 @@
   function saveFavs() { store.set("favs", Array.from(favs)); updateFavBadges(); }
   function toggleFav(id) { if (favs.has(id)) favs.delete(id); else favs.add(id); saveFavs(); return favs.has(id); }
   function updateFavBadges() {
-    $$("[data-fav-count]").forEach((b) => { b.textContent = favs.size ? String(favs.size) : ""; b.hidden = !favs.size; });
+    paintBadge("[data-fav-count]", favs.size);
   }
   function favButton(id, labelled) {
     const b = h("button", { type: "button", class: labelled ? "btn btn-ghost fav-wide" : "fav-btn" });
@@ -364,7 +409,7 @@
   function addToCart(id) { if (!inCart(id)) { cart.push(id); saveCart(); } }
   function removeFromCart(id) { cart = cart.filter((x) => x !== id); saveCart(); }
   function updateCartBadges() {
-    $$("[data-cart-count]").forEach((b) => { b.textContent = cart.length ? String(cart.length) : ""; b.hidden = !cart.length; });
+    paintBadge("[data-cart-count]", cart.length);
   }
   function cartButton(it, cls) {
     const b = h("button", { type: "button", class: cls || "card-cart" });
@@ -395,6 +440,11 @@
     if (d.getTime() >= today) return "сегодня";
     if (d.getTime() >= today - 86400000) return "вчера";
     return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }).replace(".", "");
+  }
+  // Фон тёмной «витрины»: три размытых пятна света и тонкая сетка
+  function stageBg() {
+    return h("div", { class: "stage-bg", "aria-hidden": "true" },
+      h("i", { class: "aur a1" }), h("i", { class: "aur a2" }), h("i", { class: "aur a3" }), h("i", { class: "stage-grid" }));
   }
   // Заглушка вместо фото: значок категории и её название
   function phNode(c, big) {
@@ -589,26 +639,37 @@
     document.title = C.SITE_NAME + " — электроника, ручная работа и выпечка в Молдове";
     const visibleCats = C.CATEGORIES.filter((c) => !c.hidden);
 
-    // 1. Первый экран: слоган крупно и список категорий
+    // 1. Первый экран: слоган, кнопки, быстрые разделы и стеклянная панель категорий
     const lines = (String(C.SLOGAN || "Покупай. Продавай. Развивайся.").match(/[^.!?]+[.!?]?/g) || []).map((x) => x.trim()).filter(Boolean);
-    const hero = h("section", { class: "hero" },
+    const quick = visibleCats.slice(0, 5).map((c) => (c.subs && c.subs[0] ? [c.id, c.subs[0][0], c.subs[0][1]] : null)).filter(Boolean);
+    const hero = h("section", { class: "hero stage" },
+      stageBg(),
       h("div", { class: "hero-main" },
-        h("span", { class: "eyebrow" }, "Площадка покупателей и мастеров Молдовы"),
-        h("h1", { class: "hero-title" }, lines.map((l) => h("span", null, l.replace(/\.$/, ""), /\.$/.test(l) ? h("em", null, ".") : null))),
+        h("span", { class: "hero-chip" }, h("i", { class: "dot" }), "Площадка покупателей и мастеров Молдовы"),
+        h("h1", { class: "hero-title" }, lines.map((l, i) => h("span", { class: i === lines.length - 1 && lines.length > 1 ? "accent" : null }, l))),
         h("p", { class: "hero-text" }, "Электроника, ручная работа, выпечка и вещи на заказ. Размещение бесплатное, с продавцом вы договариваетесь напрямую."),
         h("div", { class: "hero-actions" },
-          h("button", { type: "button", class: "btn btn-invert btn-lg", onclick: () => openCatalog() }, icon("menu"), "Открыть каталог"),
-          h("a", { class: "btn btn-line-invert btn-lg", href: "#/new" }, "Разместить бесплатно"))),
-      h("nav", { class: "hero-index", "aria-label": "Категории" },
-        h("span", { class: "eyebrow" }, "Категории"),
-        visibleCats.map((c, i) => h("a", { href: "#/catalog?cat=" + c.id },
-          h("span", { class: "hi-n" }, String(i + 1).padStart(2, "0")), h("span", { class: "hi-name" }, c.name), icon("arrow", "hi-go"))),
-        h("button", { type: "button", class: "hi-more", onclick: () => openCatalog() }, "Все категории", icon("arrow"))));
+          h("button", { type: "button", class: "btn btn-primary btn-lg", onclick: () => openCatalog() }, icon("menu"), "Открыть каталог"),
+          h("a", { class: "btn btn-line-invert btn-lg", href: "#/new" }, icon("plus"), "Разместить бесплатно")),
+        quick.length ? h("div", { class: "hero-tags" },
+          h("span", { class: "hero-tags-l" }, "Быстрые разделы"),
+          quick.map(([cat, sub, label]) => h("a", { class: "hero-tag", href: "#/catalog?cat=" + cat + "&sub=" + sub }, label))) : null),
+      h("div", { class: "hero-side" },
+        h("nav", { class: "hero-cats", "aria-label": "Категории" },
+          h("div", { class: "hero-cats-head" }, h("span", null, "Категории"),
+            h("button", { type: "button", class: "hi-more", onclick: () => openCatalog() }, "Все разделы", icon("arrow"))),
+          h("div", { class: "hero-cats-grid" },
+            visibleCats.map((c) => h("a", { class: "hc", href: "#/catalog?cat=" + c.id }, catIcon(c), h("span", null, c.name))))),
+        h("div", { class: "float f1", "aria-hidden": "true" }, icon("shield"), h("div", null, h("b", null, "Без предоплаты"), h("small", null, "оплата после проверки"))),
+        h("div", { class: "float f2", "aria-hidden": "true" }, icon("wallet"), h("div", null, h("b", null, "0 % комиссии"), h("small", null, "размещение бесплатное")))));
 
-    // 2. Бегущая строка с правилами площадки
-    const words = ["Бесплатное размещение", "Связь с продавцом напрямую", "Без предоплаты", "Отзывы и рейтинг продавцов", "Товары на заказ", "Корзина по продавцам"];
-    const ticker = h("div", { class: "ticker", "aria-hidden": "true" },
-      h("div", { class: "ticker-track" }, words.concat(words).map((w) => h("span", null, w))));
+    // 2. Преимущества площадки
+    const perks = h("ul", { class: "perks" }, [
+      ["shield", "Без предоплаты", "Платите после проверки товара"],
+      ["chat", "Связь напрямую", "Звонок, Viber, WhatsApp, Telegram"],
+      ["wallet", "0 % комиссии", "Размещение бесплатное"],
+      ["star", "Отзывы и рейтинг", "Выбирайте надёжных продавцов"]
+    ].map(([ic, t, d]) => h("li", { class: "perk reveal" }, h("span", { class: "perk-ic" }, icon(ic)), h("div", null, h("b", null, t), h("small", null, d)))));
 
     // 3. Подборки
     const sales = h("div", { class: "rail" }, skeletons(5));
@@ -664,10 +725,11 @@
     }
 
     // 5. Блок для продавцов
-    const cta = h("section", { class: "sell-cta" },
+    const cta = h("section", { class: "sell-cta stage reveal" },
+      stageBg(),
       h("div", { class: "sell-copy" },
         h("span", { class: "eyebrow" }, "Для продавцов и мастеров"),
-        h("h2", null, "Продавайте без комиссий"),
+        h("h2", null, "Продавайте ", h("em", null, "без комиссий")),
         h("p", null, "Разместите объявление с фото за пару минут. Покупатели пишут и звонят вам напрямую."),
         h("div", { class: "sell-actions" },
           h("a", { class: "btn btn-invert btn-lg", href: "#/new" }, icon("plus"), "Разместить объявление"),
@@ -693,10 +755,11 @@
         ["Соберите корзину", "Добавьте товары и отправьте продавцу готовый текст заказа."],
         ["Проверьте при встрече", "Оплачивайте после проверки. Не переводите предоплату незнакомым."],
         ["Оставьте отзыв", "Оценка помогает другим выбрать надёжного продавца."]
-      ].map(([t, d], i) => h("li", { class: "step" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
+      ].map(([t, d], i) => h("li", { class: "step reveal" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
 
-    view.append(hero, ticker, salesSec, orderedSec, feedSec, cta, shopsSec, steps);
+    view.append(hero, perks, salesSec, orderedSec, feedSec, cta, shopsSec, steps);
     introHero(hero);
+    heroParallax(hero);
     reveal(view);
 
     const fill = (res, body, sec) => {
@@ -1760,7 +1823,8 @@
     paint();
 
     view.append(h("div", { class: "auth-wrap" },
-      h("div", { class: "auth-side" },
+      h("div", { class: "auth-side stage" },
+        stageBg(),
         h("div", { class: "auth-art", "aria-hidden": "true" }, h("span", { class: "auth-mark" }, icon("bag"))),
         h("h2", null, "Ваш личный кабинет"),
         h("ul", { class: "auth-perks" },
@@ -2219,7 +2283,8 @@
     const since = sinceDate(p.created_at);
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, sellerTitle(p))),
-      h("section", { class: "profile-hero reveal" + (isBiz ? " biz" : "") },
+      h("section", { class: "profile-hero stage reveal" + (isBiz ? " biz" : "") },
+        stageBg(),
         h("div", { class: "profile-main" },
           avatarNode(p, "avatar-xl"),
           h("div", { class: "profile-who" },
@@ -2751,9 +2816,15 @@
     dMain.inert = two;
     dSub.inert = !two;
   }
+  function staggerRows(pane, delay) {
+    if (!canAnimate()) return;
+    playIn($$(".dr-link, .dr-back, .dr-sub-title, .dr-label", pane), { opacity: [0, 1], transform: ["translateX(-16px)", "none"] },
+      { duration: 0.5, ease: EASE, delay: window.Motion.stagger(0.026, { startDelay: delay }) });
+  }
   function openCatalog(catId) {
+    const wasOpen = drawer.classList.contains("open");
     buildCatalog();
-    if (catId && CAT.get(catId)) showSub(catId); else setLevel(false);
+    if (catId && CAT.get(catId)) showSub(catId); else { setLevel(false); if (!wasOpen) staggerRows(dMain, 0.14); }
     drawer.classList.add("open");
     drawer.setAttribute("aria-hidden", "false");
     drawer.inert = false;
@@ -2812,6 +2883,7 @@
         h("a", { class: "dr-link", href: base + "&sort=popular" }, h("span", null, "Популярное"), icon("right", "dr-chev"))));
     setLevel(true);
     dSub.scrollTop = 0;
+    staggerRows(dSub, 0.1);
     setTimeout(() => { const b = $(".dr-back", dSub); if (b) b.focus({ preventScroll: true }); }, 30);
   }
   drawer.inert = true;
@@ -2835,7 +2907,7 @@
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     themeBtn.replaceChildren(icon(dark ? "sun" : "moon"), h("small", null, dark ? "Светлая" : "Тёмная"));
     themeBtn.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
-    $$('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#000000" : "#ffffff"));
+    $$('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#07090e" : "#f3f5fa"));
   }
   if (window.matchMedia) {
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -2844,9 +2916,24 @@
   }
   themeBtn.addEventListener("click", () => {
     const t = currentTheme() === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("theme", t); } catch (e) {}
-    paintTheme();
+    const root = document.documentElement;
+    const apply = () => {
+      root.dataset.theme = t;
+      try { localStorage.setItem("theme", t); } catch (e) {}
+      paintTheme();
+    };
+    if (!document.startViewTransition || calm.matches) { apply(); return; }
+    const r = themeBtn.getBoundingClientRect();
+    const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+    const end = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+    root.classList.add("theme-vt");
+    let vt;
+    try { vt = document.startViewTransition(apply); } catch (e) { root.classList.remove("theme-vt"); apply(); return; }
+    vt.ready.then(() => {
+      root.animate({ clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + end + "px at " + x + "px " + y + "px)"] },
+        { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" });
+    }).catch(() => {});
+    vt.finished.catch(() => {}).then(() => root.classList.remove("theme-vt"));
   });
 
   $("#searchForm").addEventListener("submit", (e) => {
@@ -2888,7 +2975,7 @@
   toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
   /* ---------- Маршрутизация ---------- */
-  let renderId = 0, idSeq = 0;
+  let renderId = 0, idSeq = 0, firstPaint = true;
   const ROUTES = [
     [/^\/?$/, "home", pageHome],
     [/^\/catalog$/, "catalog", pageCatalog],
@@ -2930,6 +3017,8 @@
     const path = qi < 0 ? raw : raw.slice(0, qi);
     const params = new URLSearchParams(qi < 0 ? "" : raw.slice(qi + 1));
 
+    // Если поверх страницы что-то открыто (каталог, фильтры, окно), оно закрывается своей анимацией, а страница меняется сразу
+    const hadLayer = drawer.classList.contains("open") || !!$(".filters-panel.open") || modal.classList.contains("open") || lightbox.classList.contains("open");
     closeLayers(); closeModal(); closeLightbox(true);
     let route = null, match = null;
     for (const r of ROUTES) { match = path.match(r[0]); if (match) { route = r; break; } }
@@ -2954,10 +3043,15 @@
       pageCache.delete(idx);
       renderId = cached.id;
       curEntry = { idx, id: cached.id, route: cached.route, done: true };
-      view.replaceChildren(...cached.nodes);
       document.title = cached.title;
       if (route[1] === "catalog") $("#searchInput").value = params.get("q") || "";
-      requestAnimationFrame(() => window.scrollTo(0, cached.y));
+      const rid = cached.id;
+      await swapPage(() => {
+        if (renderId !== rid) return;
+        view.replaceChildren(...cached.nodes);
+        window.scrollTo(0, cached.y);
+      }, hadLayer);
+      if (renderId === rid) requestAnimationFrame(() => { if (renderId === rid) window.scrollTo(0, cached.y); });
       return;
     }
     const entryIdx = idx !== null ? idx : ++histSeq;
@@ -2969,20 +3063,30 @@
     const alive = () => id === renderId;
     curEntry = { idx: entryIdx, id, route: route ? route[1] : "404", done: false };
 
-    view.replaceChildren();
-    view.classList.remove("page-in"); void view.offsetWidth; view.classList.add("page-in");
-    window.scrollTo(0, 0);
-
+    let work = null;
+    const first = firstPaint;
+    firstPaint = false;
+    await swapPage(() => {
+      if (!alive()) return;
+      view.replaceChildren();
+      window.scrollTo(0, 0);
+      if (!route) {
+        document.title = "Страница не найдена — " + C.SITE_NAME;
+        view.append(stateBox("🧭", "Страница не найдена", "Возможно, ссылка устарела.",
+          h("a", { class: "btn btn-primary", href: "#/" }, "На главную")));
+        reveal(view);
+        return;
+      }
+      // Страница может рисоваться сразу (без ожидания) или вернуть обещание
+      try { work = Promise.resolve(route[2](alive, match, params)); } catch (e) { work = Promise.reject(e); }
+      work.catch(() => {});
+    }, hadLayer || first);
     if (!route) {
-      document.title = "Страница не найдена — " + C.SITE_NAME;
-      view.append(stateBox("🧭", "Страница не найдена", "Возможно, ссылка устарела.",
-        h("a", { class: "btn btn-primary", href: "#/" }, "На главную")));
-      reveal(view);
-      curEntry.done = true;
+      if (curEntry && curEntry.id === id) curEntry.done = true;
       return;
     }
     try {
-      await route[2](alive, match, params);
+      await work;
     } catch (err) {
       console.error(err);
       if (alive()) view.replaceChildren(errorState(String(err && err.message || err), () => router()));
