@@ -11,14 +11,11 @@
 <meta property="og:url" content="https://raitorinkus10.github.io/yarmarka/">
 <meta property="og:title" content="Ярмарка — товары от мастеров и магазинов Молдовы">
 <meta property="og:description" content="Электроника, ручная работа, выпечка и товары на заказ. Размещение бесплатное, связь с продавцом напрямую.">
-<meta property="og:image" content="https://raitorinkus10.github.io/yarmarka/og.png?v=8">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
 <meta property="og:locale" content="ru_RU">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Ярмарка — электроника, ручная работа и выпечка в Молдове</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231f5eff'/%3E%3Cpath d='M9.5 12.5h13l-1 11.2a1.6 1.6 0 0 1-1.6 1.5h-7.8a1.6 1.6 0 0 1-1.6-1.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M13 14.5v-3.2a3 3 0 0 1 6 0v3.2' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M9.5 12.5h13l-1 11.2a1.6 1.6 0 0 1-1.6 1.5h-7.8a1.6 1.6 0 0 1-1.6-1.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M13 14.5v-3.2a3 3 0 0 1 6 0v3.2' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
   // Тема ставится до загрузки стилей, чтобы страница не мигала
   (function () {
@@ -30,11 +27,11 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="base.css?v=8">
-<link rel="stylesheet" href="layout.css?v=8">
-<link rel="stylesheet" href="components.css?v=8">
-<link rel="stylesheet" href="pages.css?v=8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="base.css?v=9">
+<link rel="stylesheet" href="layout.css?v=9">
+<link rel="stylesheet" href="components.css?v=9">
+<link rel="stylesheet" href="pages.css?v=9">
 </head>
 <body>
 
@@ -49,32 +46,21 @@
         <span class="logo-slogan" data-site-slogan>Покупай. Продавай. Развивайся.</span>
       </span>
     </a>
-    <button class="cat-btn" id="catBtn" type="button" aria-expanded="false" aria-controls="mega">
-      <span class="cat-btn-ic" data-icon="catalog"></span><span class="cat-btn-x" data-icon="close"></span><span>Каталог</span>
+    <button class="cat-btn" id="catBtn" type="button" aria-expanded="false" aria-controls="catDrawer">
+      <span data-icon="menu"></span><span class="cat-btn-t">Каталог</span>
     </button>
     <form class="search" id="searchForm" role="search">
-      <span class="search-ic" data-icon="search"></span>
-      <input id="searchInput" type="search" placeholder="Искать на Ярмарке" autocomplete="off" enterkeyhint="search" aria-label="Поиск товаров">
+      <input id="searchInput" type="search" placeholder="Поиск по объявлениям" autocomplete="off" enterkeyhint="search" aria-label="Поиск товаров">
       <button class="search-filter" id="searchFilter" type="button" aria-label="Фильтры" title="Фильтры" data-icon="sliders"></button>
-      <button class="search-go" type="submit"><span class="search-go-t">Найти</span><span class="search-go-ic" data-icon="search"></span></button>
+      <button class="search-go" type="submit" aria-label="Найти"><span class="search-go-t">Найти</span><span class="search-go-ic" data-icon="search"></span></button>
     </form>
     <nav class="hd-acts" aria-label="Быстрые ссылки">
-      <button class="theme-toggle" id="themeBtn" type="button" aria-label="Сменить тему">
-        <span class="tt-knob" aria-hidden="true"></span>
-        <span class="tt-ic tt-sun" data-icon="sun"></span>
-        <span class="tt-ic tt-moon" data-icon="moon"></span>
-      </button>
-      <a class="hd-act hd-sell" href="#/new" data-nav="new"><span data-icon="sell"></span><small>Продать</small></a>
+      <button class="hd-act theme-btn" id="themeBtn" type="button" aria-label="Сменить тему"></button>
       <a class="hd-act hd-fav" href="#/favorites" data-nav="favorites"><span data-icon="heart"></span><small>Избранное</small><span class="badge" data-fav-count hidden></span></a>
       <a class="hd-act hd-cart" href="#/cart" data-nav="cart"><span data-icon="cart"></span><small>Корзина</small><span class="badge" data-cart-count hidden></span></a>
       <a class="hd-act hd-user" href="#/account" data-nav="account" id="hdUser"><span class="hd-ava"><span data-icon="user"></span></span><small data-auth-label>Войти</small></a>
+      <a class="btn btn-line hd-sell" href="#/new" data-nav="new"><span data-icon="plus"></span><span>Продать</span></a>
     </nav>
-  </div>
-  <div class="mega" id="mega" hidden>
-    <div class="wrap mega-in">
-      <nav class="mega-cats" id="megaCats" aria-label="Категории"></nav>
-      <div class="mega-panel" id="megaPanel"></div>
-    </div>
   </div>
 </header>
 
@@ -83,6 +69,20 @@
 </nav>
 
 <div class="overlay" id="overlay"></div>
+
+<!-- Каталог: панель слева, одинаковая на всех устройствах -->
+<aside class="drawer" id="catDrawer" aria-label="Каталог" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="drawer-title">Каталог</span>
+    <button class="icon-btn" id="drawerClose" type="button" aria-label="Закрыть каталог" data-icon="close"></button>
+  </div>
+  <div class="drawer-viewport">
+    <div class="drawer-track" id="drawerTrack">
+      <div class="drawer-pane" id="drawerMain"></div>
+      <div class="drawer-pane" id="drawerSub"></div>
+    </div>
+  </div>
+</aside>
 
 <main class="wrap" id="view" tabindex="-1"></main>
 
@@ -95,7 +95,7 @@
           <span class="logo-words"><span class="logo-text" data-site-name>Ярмарка</span><span class="logo-slogan" data-site-slogan></span></span>
         </a>
         <p>Площадка для покупки и продажи товаров в Молдове: электроника, ручная работа, выпечка и вещи на заказ. Размещение бесплатное.</p>
-        <p class="ft-safe"><span data-icon="shield"></span>Не переводите предоплату незнакомым людям. Оплачивайте после проверки товара.</p>
+        <p class="ft-safe">Не переводите предоплату незнакомым людям. Оплачивайте после проверки товара.</p>
       </div>
       <div class="ft-col ft-col-wide">
         <h2>Категории</h2>
@@ -104,7 +104,7 @@
       <div class="ft-col">
         <h2>Покупателям</h2>
         <ul>
-          <li><a href="#/categories">Каталог</a></li>
+          <li><a href="#/catalog">Все товары</a></li>
           <li><a href="#/catalog?avail=order">Товары на заказ</a></li>
           <li><a href="#/catalog?sale=1">Со скидкой</a></li>
           <li><a href="#/cart">Корзина</a></li>
@@ -125,14 +125,14 @@
     <div class="ft-bottom">
       <span>© <span id="year"></span> <span data-site-name>Ярмарка</span>, Молдова</span>
       <span>Сделки проходят напрямую между покупателем и продавцом.</span>
-      <span class="ver">Версия 8</span>
+      <span class="ver">Версия 9</span>
     </div>
   </div>
 </footer>
 
 <nav class="bottom-nav" aria-label="Нижнее меню">
   <a href="#/" data-nav="home"><span data-icon="home"></span><small>Главная</small></a>
-  <a href="#/categories" data-nav="catalog"><span data-icon="catalog"></span><small>Каталог</small></a>
+  <button type="button" id="bnCatalog" data-nav="catalog"><span data-icon="menu"></span><small>Каталог</small></button>
   <a href="#/new" class="bn-add" data-nav="new" aria-label="Разместить объявление"><span data-icon="plus"></span><small>Продать</small></a>
   <a href="#/cart" data-nav="cart"><span data-icon="cart"></span><small>Корзина</small><span class="badge" data-cart-count hidden></span></a>
   <a href="#/account" data-nav="account"><span data-icon="user"></span><small data-auth-label>Войти</small></a>
@@ -144,7 +144,7 @@
 <div class="modal-wrap" id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
