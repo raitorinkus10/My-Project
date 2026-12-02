@@ -39,10 +39,8 @@ function svgFor(id) {
 }
 
 function strip(x) { const o = Object.assign({}, x); delete o._art; return o; }
-const future = (d) => new Date(now + d * 86400e3).toISOString();
-L.forEach((x) => { x.promoted_until = x.id === 3 ? future(12) : x.id === 7 ? future(25) : x.id === 5 ? future(-2) : null; });
-// Заявки на продвижение (общие для одного запуска теста)
-function freshState() { return { reqs: [{ id: 1, created_at: iso(5), listing_id: 2, user_id: "u-shop-a", days: 30, status: "pending" }], seq: 1, log: [] }; }
+// Что тест отправил в хранилище фото (общее для одной страницы)
+function freshState() { return { log: [] }; }
 
 const fresh = { id: "u-fresh", nickname: "raitorinkus", display_name: "Raitorinkus", account_type: "private", business_kind: null, company_name: null, created_at: iso(24 * 3), city: "Кишинёв", avatar: null };
 async function install(page, opts = {}) {
@@ -52,9 +50,9 @@ async function install(page, opts = {}) {
     route.fulfill({ status: 200, contentType: "image/svg+xml", body: svgFor(id) });
   });
   const st = freshState();
-  page.__promo = st;
-  // По умолчанию тесты идут на «новой» базе (обновление №13 применено)
-  if (!opts.oldDb) await page.addInitScript(() => { try { if (localStorage.getItem('db13') === null) localStorage.setItem('db13', 'true'); } catch (e) {} });
+  page.__store = st;
+  // По умолчанию тесты идут на «новой» базе (обновление №13 применено); keepFlag — признак в браузере задаёт сам тест
+  if (!opts.oldDb && !opts.keepFlag) await page.addInitScript(() => { try { if (localStorage.getItem('db13') === null) localStorage.setItem('db13', 'true'); } catch (e) {} });
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   // Загрузка фото в хранилище: запоминаем, что и какого размера отправлено
   await page.route(/supabase\.co\/storage\/v1\/object\/photos\//, (route) => {
@@ -65,61 +63,22 @@ async function install(page, opts = {}) {
     if (r.method() === "DELETE") { st.log.push({ remove: (r.postDataJSON() || {}).prefixes }); return json(route, []); }
     return json(route, []);
   });
-  await page.route(/supabase\.co\/rest\/v1\/rpc\/(is_admin|promo_decide|promo_grant)/, (route) => {
-    const name = route.request().url().match(/rpc\/(\w+)/)[1];
-    const body = route.request().postDataJSON() || {};
-    if (opts.oldDb) return json(route, { code: "PGRST202", message: "Could not find the function" }, 404);
-    if (name === "is_admin") return json(route, !!opts.admin);
-    if (!opts.admin) return json(route, { code: "42501", message: "Только для администратора" }, 403);
-    if (name === "promo_decide") {
-      const r = st.reqs.find((x) => x.id === body.p_id);
-      if (!r || r.status !== "pending") return json(route, { message: "Заявка уже рассмотрена" }, 400);
-      r.status = body.p_approve ? "active" : "rejected";
-      if (body.p_approve) { const l = L.find((x) => x.id === r.listing_id); if (l) l.promoted_until = future(body.p_days || r.days); }
-      return json(route, body.p_approve ? future(body.p_days || r.days) : null);
-    }
-    const l = L.find((x) => x.id === body.p_listing);
-    if (!l) return json(route, { message: "Объявление не найдено" }, 400);
-    l.promoted_until = body.p_days > 0 ? future(body.p_days) : null;
-    return json(route, l.promoted_until);
-  });
-  await page.route(/supabase\.co\/rest\/v1\/promo_requests/, (route) => {
-    const r = route.request(); const q = new URL(r.url()).searchParams;
-    if (opts.oldDb) return json(route, { code: "PGRST205", message: "Could not find the table" }, 404);
-    const eq = (k) => { const v = q.get(k); return v && v.startsWith("eq.") ? v.slice(3) : null; };
-    const me = opts.userId || "u-shop-a";
-    if (r.method() === "POST") {
-      const b = r.postDataJSON();
-      const row = { id: ++st.seq + 100, created_at: new Date().toISOString(), listing_id: b.listing_id, user_id: me, days: b.days || 30, status: "pending" };
-      st.reqs.push(row);
-      return json(route, row, 201);
-    }
-    if (r.method() === "DELETE") { st.reqs = st.reqs.filter((x) => String(x.id) !== eq("id")); page.__promo = st; return json(route, []); }
-    let rows = st.reqs.slice();
-    if (eq("status")) rows = rows.filter((x) => x.status === eq("status"));
-    if (eq("user_id")) rows = rows.filter((x) => x.user_id === eq("user_id"));
-    if (eq("listing_id")) rows = rows.filter((x) => String(x.listing_id) === eq("listing_id"));
-    if (!opts.admin) rows = rows.filter((x) => x.user_id === me);
-    rows = rows.map((x) => Object.assign({}, x, { listing: strip(L.find((l) => l.id === x.listing_id) || {}), seller: [shopA, shopB, priv, fresh].find((u) => u.id === x.user_id) || null }));
-    return json(route, rows);
-  });
   await page.route(/supabase\.co\/rest\/v1\//, (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const table = url.pathname.split("/").pop();
-    // Заявки и функции продвижения обрабатывают свои обработчики выше
-    if (/\/promo_requests|\/rpc\/(is_admin|promo_decide|promo_grant)/.test(url.pathname)) return route.fallback();
+    // Номер обновления базы: по нему сайт понимает, что можно загружать 10 фото
+    if (/\/rpc\/db_version$/.test(url.pathname)) {
+      if (opts.oldDb) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function public.db_version without parameters in the schema cache" }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: "13" });
+    }
     const q = url.searchParams;
     const single = (req.headers()["accept"] || "").includes("vnd.pgrst.object");
     let rows = [];
-    if (table === "listings" && opts.oldDb && /promoted_until/.test(url.search)) {
-      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "42703", message: "column listings.promoted_until does not exist" }) });
-    }
     if (table === "listings" && !empty) {
       rows = L.map(strip);
       // Фото нового формата (два размера) у товара №1
       if (opts.r2) rows = rows.map((r) => (r.id === 1 ? Object.assign({}, r, { photos: ["demo/1-r2.webp"] }) : r));
-      if ((q.get("promoted_until") || "").startsWith("gt.")) rows = rows.filter((r) => r.promoted_until && r.promoted_until > q.get("promoted_until").slice(3));
       const eq = (k) => { const v = q.get(k); return v && v.startsWith("eq.") ? v.slice(3) : null; };
       if (eq("id")) rows = rows.filter((r) => String(r.id) === eq("id"));
       if (eq("user_id")) rows = rows.filter((r) => String(r.user_id) === eq("user_id"));

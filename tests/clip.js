@@ -6,9 +6,9 @@ const widths = (process.argv[2] || '360,390,412').split(',').map(Number);
 const users = (process.argv[3] || 'guest,fresh,shop').split(',');
 const SCALE = Number(process.argv[4] || 1);
 const ROUTES = {
-  guest: ['/', '/catalog', '/catalog?cat=electronics', '/item/1', '/item/9', '/cart', '/categories', '/login', '/u/techmarket', '/u/ivan.k', '/favorites', '/rules', '/privacy', '/promo'],
+  guest: ['/', '/catalog', '/catalog?cat=electronics', '/item/1', '/item/9', '/cart', '/categories', '/login', '/u/techmarket', '/u/ivan.k', '/favorites', '/rules', '/privacy'],
   fresh: ['/account', '/account?tab=profile', '/account?tab=security', '/new', '/u/raitorinkus', '/favorites', '/cart'],
-  shop: ['/account', '/account?tab=profile', '/new', '/edit/1', '/item/1', '/admin'],
+  shop: ['/account', '/account?tab=profile', '/new', '/edit/1', '/item/1'],
 };
 
 function scan() {
@@ -74,7 +74,7 @@ function scan() {
       await ctx.addInitScript((ss) => { try { localStorage.setItem('sb-kwgtwhonqvnhnhqgpdem-auth-token', JSON.stringify(ss)); } catch (e) {} }, sess);
       await ctx.route(/supabase\.co\/auth\/v1\/user/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sess.user) }));
     }
-    const p = await ctx.newPage(); await install(p, { admin: u === 'shop' });
+    const p = await ctx.newPage(); await install(p);
     p.on('pageerror', (e) => console.log('PAGEERROR', u, e.message));
     for (const r of ROUTES[u]) {
       await p.goto('http://127.0.0.1:8765/index.html#' + r, { waitUntil: 'networkidle' });

@@ -61,9 +61,6 @@
   --accent-grad: linear-gradient(100deg, #ffe7a8 0%, #f4b740 60%, #ffcf6b 100%);
 
   --gold: #f5a623;
-  --gold-soft: #fdf0d0;
-  --gold-text: #7a4f00;
-  --grad-gold: linear-gradient(135deg, #ffe08a, #f5b63d);
   --red: #cf2a1e;
   --red-fill: #dc2f23; /* заливка под белым текстом: контраст ≥ 4.5:1 в обеих темах */
   --red-soft: #fdeceb;
@@ -114,8 +111,6 @@
   --aur-2: #a8691c;
   --aur-3: #3f6bff;
 
-  --gold-soft: rgba(245, 182, 61, 0.16);
-  --gold-text: #f3c66b;
   --red: #ff6f64;
   --red-soft: rgba(255, 111, 100, 0.14);
   --ok: #3ecf8e;

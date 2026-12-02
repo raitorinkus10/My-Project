@@ -90,16 +90,7 @@ a.card:hover .card-title { color: var(--brand-text); }
   box-shadow: 0 2px 8px -2px rgba(8, 12, 26, 0.25);
 }
 .flag.sale { background: var(--red-fill); color: #fff; font-variant-numeric: tabular-nums; font-weight: 800; }
-.flag .ic { width: 13px; height: 13px; margin-right: 4px; }
-.flag.top { background: rgba(8, 12, 26, 0.72); color: #fff; }
-/* Оплаченное продвижение: золотая отметка и тонкое золотое кольцо вокруг карточки */
-.flag.promo { background: var(--grad-gold); color: #2a1c00; font-weight: 800; }
-.card:has(.flag.promo) { box-shadow: 0 0 0 1.5px rgba(245, 182, 61, 0.6), var(--sh-1); }
-a.card:has(.flag.promo):hover { box-shadow: 0 0 0 1.5px rgba(245, 182, 61, 0.8), var(--sh-3); }
-.promo-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.promo-chip .ic { width: 12px; height: 12px; }
-.promo-chip.on { background: var(--gold-soft); color: var(--gold-text); }
-@media (max-width: 380px) { .promo-chip { height: auto; min-height: 22px; padding: 3px 9px; white-space: normal; } }
+.flag.top { background: linear-gradient(135deg, #ffe08a, #f5b63d); color: #2a1c00; }
 .flag.order { background: rgba(8, 12, 26, 0.66); color: #fff; }
 
 .fav-btn {

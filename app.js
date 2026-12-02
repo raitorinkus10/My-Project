@@ -140,18 +140,14 @@
   const CAT = new Map(C.CATEGORIES.map((c) => [c.id, c]));
   const OTHER = { id: "other", name: "Другое", icon: "📦", color: "#64748b" };
   const PHOTO_BASE = C.SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/photos/";
-  // Обновление базы №13 (продвижение и 10 фото, файл supabase/update-13-promotion.sql).
+  // Обновление базы №13 (до 10 фото в объявлении, файл supabase/update-13-photos.sql).
   // Сайт сам замечает, применено ли оно: признак хранится в браузере и перепроверяется при каждом открытии.
   const DB13 = store.get("db13", false) === true;
-  const PROMO = Object.assign({ PRICE: 20, CURRENCY: "$", DAYS: 30, PAY_INFO: "" }, C.PROMO || {});
-  const promoPrice = () => PROMO.PRICE + " " + PROMO.CURRENCY;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
-  const isPromoted = (it) => DB13 && !!(it && it.promoted_until) && new Date(it.promoted_until).getTime() > Date.now();
-  let isAdmin = false;
-  const LIST_FIELDS = "id,created_at,user_id,title,price,old_price,currency,category,subcategory,availability,make_days,city,photos,condition,views" + (DB13 ? ",promoted_until" : "");
+  const LIST_FIELDS = "id,created_at,user_id,title,price,old_price,currency,category,subcategory,availability,make_days,city,photos,condition,views";
   const SELLER_COLS = "nickname,display_name,account_type,business_kind,company_name";
   const LIST_SELECT = LIST_FIELDS + ",seller:profiles(" + SELLER_COLS + ")";
-  const ITEM_SELECT = "id,created_at,updated_at,user_id,title,description,price,old_price,currency,category,subcategory,availability,make_days,attrs,city,photos,views,condition,seller_name,contact_visibility," + (DB13 ? "promoted_until," : "") +
+  const ITEM_SELECT = "id,created_at,updated_at,user_id,title,description,price,old_price,currency,category,subcategory,availability,make_days,attrs,city,photos,views,condition,seller_name,contact_visibility," +
     "seller:profiles(id,created_at,avatar,city," + SELLER_COLS + ")";
   const PROFILE_FIELDS = "id,created_at,nickname,display_name,bio,account_type,business_kind,company_name,city,avatar,contact_visibility";
   const KIND = { shop: "Магазин", company: "Компания", manufacturer: "Производитель" };
@@ -275,7 +271,6 @@
     if (!t) return { src: photoUrl(path) };
     return sizes ? { src: photoUrl(t), srcset: photoUrl(t) + " 720w, " + photoUrl(path) + " 1920w", sizes } : { src: photoUrl(t) };
   }
-  const fmtDay = (iso) => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   function catOf(id) { return CAT.get(id) || OTHER; }
   const CAT_ICO = { electronics: "c_phone", handmade: "c_scissors", bakery: "c_cake", print3d: "c_cube", sewing: "c_spool",
     clothes: "c_shirt", home: "c_sofa", kids: "c_blocks", hobby: "c_palette", beauty: "c_spark", other: "c_box" };
@@ -505,12 +500,11 @@
     } else media.append(phNode(c));
     const disc = discountOf(it);
     const flags = [];
-    if (isPromoted(it)) flags.push(["promo", "Топ"]);
     if (disc > 0) flags.push(["sale", "−" + disc + "%"]);
     if ((it.views || 0) >= HIT_VIEWS) flags.push(["top", "Хит"]);
     if (it.availability === "order") flags.push(["order", "На заказ"]);
     else if (it.condition === "new") flags.push(["new", "Новое"]);
-    if (flags.length) media.append(h("div", { class: "flags" }, flags.slice(0, 2).map(([k, t]) => h("span", { class: "flag " + k }, k === "promo" ? icon("crown") : null, t))));
+    if (flags.length) media.append(h("div", { class: "flags" }, flags.slice(0, 2).map(([k, t]) => h("span", { class: "flag " + k }, t))));
     media.append(favButton(it.id));
     const biz = it.seller && it.seller.account_type === "business";
     const days = it.make_days ? it.make_days + " " + plural(it.make_days, "день", "дня", "дней") : "";
@@ -715,9 +709,6 @@
     ].map(([ic, t, d]) => h("li", { class: "perk reveal" }, h("span", { class: "perk-ic" }, icon(ic)), h("div", null, h("b", null, t), h("small", null, d)))));
 
     // 3. Подборки
-    const tops = h("div", { class: "rail" }, skeletons(5));
-    const topsSec = DB13 ? railSection("Топ-объявления", "#/promo", tops) : null;
-    if (topsSec) { topsSec.classList.add("promo-rail"); $(".link", topsSec).firstChild.textContent = "Как попасть сюда"; }
     const sales = h("div", { class: "rail" }, skeletons(5));
     const salesSec = railSection("Со скидкой", "#/catalog?sale=1", sales);
     const ordered = h("div", { class: "rail" }, skeletons(5));
@@ -803,7 +794,7 @@
         ["Оставьте отзыв", "Оценка помогает другим выбрать надёжного продавца."]
       ].map(([t, d], i) => h("li", { class: "step reveal" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
 
-    view.append(...[hero, perks, topsSec, salesSec, orderedSec, feedSec, cta, shopsSec, steps].filter(Boolean));
+    view.append(hero, perks, salesSec, orderedSec, feedSec, cta, shopsSec, steps);
     fitHeroTitle();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeroTitle);
     introHero(hero);
@@ -815,10 +806,6 @@
       body.replaceChildren(...res.data.map((it) => card(it)));
       if (sec.paintArrows) sec.paintArrows();
     };
-    if (topsSec) {
-      db.from("listings").select(LIST_SELECT).gt("promoted_until", new Date().toISOString()).order("promoted_until", { ascending: false }).limit(12)
-        .then((res) => { if (alive()) { fill(res, tops, topsSec); reveal(view); } });
-    }
     const [saleRes, ordRes, shopRes] = await Promise.all([
       db.from("listings").select(LIST_SELECT).not("old_price", "is", null).order("created_at", { ascending: false }).limit(12),
       db.from("listings").select(LIST_SELECT).eq("availability", "order").order("created_at", { ascending: false }).limit(12),
@@ -982,19 +969,11 @@
     if (activeQuick && activeQuick.scrollIntoView) activeQuick.scrollIntoView({ block: "nearest", inline: "center" });
 
     let page = 0, loaded = 0;
-    // Оплаченные объявления идут первыми при обычной сортировке (новые, популярные); при сортировке по цене порядок честный
-    const promoFirst = DB13 && (f.sort === "new" || f.sort === "popular");
-    const promoShown = new Set();
     async function loadPage() {
       const from = page * C.PAGE_SIZE, to = from + C.PAGE_SIZE - 1;
       if (page === 0) grid.replaceChildren(...skeletons(6));
       moreBtn.disabled = true; moreBtn.textContent = "Загрузка…";
-      const [main, promo] = await Promise.all([
-        buildQuery(f).range(from, to),
-        page === 0 && promoFirst ? buildQuery(f).gt("promoted_until", new Date().toISOString()).limit(12) : null
-      ]);
-      const { error, count } = main;
-      let data = main.data;
+      const { data, error, count } = await buildQuery(f).range(from, to);
       if (!alive()) return;
       moreBtn.disabled = false; moreBtn.textContent = "Показать ещё";
       if (error) {
@@ -1003,15 +982,8 @@
         return;
       }
       if (page === 0) grid.replaceChildren();
-      if (promo && promo.data && promo.data.length) {
-        // Порядок среди продвигаемых меняется каждый день, чтобы места доставались всем по очереди
-        const day = Math.floor(Date.now() / 86400000);
-        promo.data.slice().sort((a, b) => ((a.id * 7919 + day * 104729) % 1009) - ((b.id * 7919 + day * 104729) % 1009))
-          .forEach((it) => { promoShown.add(it.id); grid.append(card(it)); });
-      }
-      loaded += data.length; page++;
-      data = data.filter((it) => !promoShown.has(it.id));
       data.forEach((it) => grid.append(card(it)));
+      loaded += data.length; page++;
       const total = count || 0;
       countEl.textContent = total + " " + plural(total, "товар", "товара", "товаров");
       if (f.q) document.title = "«" + f.q + "» — " + total + " " + plural(total, "товар", "товара", "товаров") + " | " + C.SITE_NAME;
@@ -1166,7 +1138,6 @@
     const ownerBar = mine ? h("div", { class: "panel owner-bar" },
       h("div", { class: "owner-label" }, icon("user"), h("b", null, "Это ваше объявление")),
       h("div", { class: "owner-actions" },
-        DB13 ? h("button", { type: "button", class: "btn btn-soft btn-sm", onclick: () => promoModal(it) }, icon("crown"), isPromoted(it) ? "Топ до " + fmtDay(it.promoted_until) : "Продвинуть") : null,
         h("a", { class: "btn btn-primary btn-sm", href: "#/edit/" + it.id }, icon("pencil"), "Изменить"),
         h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => confirmDelete(it, () => { location.hash = "#/account"; }) },
           icon("trash"), "Удалить"))) : null;
@@ -2034,16 +2005,8 @@
         h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn)));
   }
 
-  function myRow(it, onDeleted, pending) {
+  function myRow(it, onDeleted) {
     const c = catOf(it.category);
-    const promoChip = h("span", { class: "promo-chip", hidden: true });
-    const paintPromo = (waiting) => {
-      const on = isPromoted(it);
-      promoChip.hidden = !on && !waiting;
-      promoChip.className = "promo-chip" + (on ? " on" : "");
-      promoChip.replaceChildren(icon(on ? "crown" : "clock"), on ? "Топ до " + fmtDay(it.promoted_until) : "Заявка на продвижение");
-    };
-    paintPromo(!!pending);
     const photos = it.photos || [];
     const thumb = h("a", { class: "my-thumb", href: "#/item/" + it.id, tabindex: "-1", "aria-hidden": "true" },
       photos.length ? h("img", Object.assign({ alt: "", loading: "lazy", decoding: "async" }, imgSrc(photos[0]))) : catIcon(c));
@@ -2054,197 +2017,16 @@
         h("div", { class: "my-meta" },
           h("span", null, c.name),
           h("span", null, relDate(it.created_at)),
-          it.city ? h("span", null, it.city) : null,
-          promoChip)),
+          it.city ? h("span", null, it.city) : null)),
       priceNode(it, "my-price"),
       h("div", { class: "my-views", title: "Просмотры" }, icon("eye"), String(it.views || 0)),
       h("div", { class: "my-actions" },
-        DB13 ? h("button", { type: "button", class: "btn btn-soft btn-sm", "aria-label": "Продвинуть", title: "Продвинуть в топ", onclick: () => promoModal(it, paintPromo) }, icon("crown"), h("span", null, "Продвинуть")) : null,
         h("a", { class: "btn btn-ghost btn-sm", href: "#/edit/" + it.id, "aria-label": "Изменить", title: "Изменить" }, icon("pencil"), h("span", null, "Изменить")),
         h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", "aria-label": "Удалить", title: "Удалить", onclick: () => confirmDelete(it, () => {
           row.classList.add("removing");
           setTimeout(() => { row.remove(); if (onDeleted) onDeleted(it); }, 250);
         }) }, icon("trash"), h("span", null, "Удалить"))));
     return row;
-  }
-
-  /* ----- Платное продвижение ----- */
-  // Окно для продавца: условия, заявка, её статус. Оплату подтверждает администратор.
-  function promoModal(it, onChange) {
-    const state = h("div", { class: "promo-state" }, h("div", { class: "spinner" }));
-    const on = isPromoted(it);
-    openModal(h("div", { class: "modal promo-modal" },
-      h("div", { class: "modal-head" }, h("h3", null, "Продвижение в топ"),
-        h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
-      h("p", { class: "confirm-title" }, it.title),
-      h("div", { class: "promo-offer" },
-        h("div", { class: "promo-price" }, h("b", null, promoPrice()), h("span", null, "за " + PROMO.DAYS + " " + plural(PROMO.DAYS, "день", "дня", "дней"))),
-        h("ul", { class: "ticks" },
-          h("li", null, "Первые места в своей категории и в общем каталоге"),
-          h("li", null, "Отметка «Топ» на карточке"),
-          h("li", null, "Показ в ленте «Топ-объявления» на главной"))),
-      on ? h("p", { class: "tip" }, icon("crown"), h("span", null, h("b", null, "Сейчас в топе до " + fmtDay(it.promoted_until) + ". "), "Новая оплата продлит срок.")) : null,
-      state));
-    const paint = (req) => {
-      if (onChange) onChange(!!req);
-      if (req) {
-        const cancel = h("button", { type: "button", class: "btn btn-ghost btn-block" }, "Отозвать заявку");
-        cancel.addEventListener("click", async () => {
-          cancel.disabled = true;
-          const { error } = await db.from("promo_requests").delete().eq("id", req.id);
-          if (error) { cancel.disabled = false; toast("Не удалось отозвать: " + error.message, "error"); return; }
-          toast("Заявка отозвана");
-          paint(null);
-        });
-        state.replaceChildren(
-          h("p", { class: "tip" }, icon("clock"), h("span", null, h("b", null, "Заявка отправлена " + relDate(req.created_at) + ". "),
-            PROMO.PAY_INFO || "Администратор свяжется с вами и пришлёт реквизиты для оплаты.", " Объявление поднимется в топ сразу после подтверждения оплаты.")),
-          cancel);
-        return;
-      }
-      const send = h("button", { type: "button", class: "btn btn-primary btn-lg btn-block" }, icon("crown"), on ? "Продлить за " + promoPrice() : "Отправить заявку");
-      send.addEventListener("click", async () => {
-        send.disabled = true;
-        const { data, error } = await db.from("promo_requests").insert({ listing_id: it.id, days: PROMO.DAYS }).select("id,created_at").single();
-        if (error) { send.disabled = false; toast("Не удалось отправить заявку: " + error.message, "error"); return; }
-        toast("Заявка на продвижение отправлена", "success");
-        paint(data);
-      });
-      state.replaceChildren(
-        h("p", { class: "hint" }, PROMO.PAY_INFO || "После заявки администратор свяжется с вами и пришлёт реквизиты для оплаты. Деньги на сайте не списываются."),
-        send);
-    };
-    db.from("promo_requests").select("id,created_at").eq("listing_id", it.id).eq("status", "pending").limit(1)
-      .then(({ data, error }) => {
-        if (error) { state.replaceChildren(h("p", { class: "form-error" }, "Не удалось загрузить заявки: " + error.message)); return; }
-        paint(data && data[0] ? data[0] : null);
-      });
-  }
-
-  // Страница для продавцов: что даёт продвижение и сколько стоит
-  function pagePromo() {
-    document.title = "Продвижение объявлений — " + C.SITE_NAME;
-    const days = PROMO.DAYS + " " + plural(PROMO.DAYS, "день", "дня", "дней");
-    view.append(
-      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Продвижение")),
-      h("section", { class: "promo-hero stage reveal" },
-        stageBg(),
-        h("div", { class: "promo-hero-copy" },
-          h("span", { class: "eyebrow" }, "Для продавцов и мастеров"),
-          h("h1", null, "Ваш товар — ", h("em", null, "первым в категории")),
-          h("p", null, "Объявление поднимается на первые места в своей категории и в общем каталоге, получает отметку «Топ» и попадает в ленту на главной."),
-          h("div", { class: "sell-actions" },
-            DB13
-              ? h("a", { class: "btn btn-primary btn-lg", href: user() ? "#/account" : "#/login?next=account" }, icon("crown"), "Выбрать объявление")
-              : h("span", { class: "btn btn-line-invert btn-lg" }, "Скоро"),
-            h("a", { class: "btn btn-line-invert btn-lg", href: "#/new" }, icon("plus"), "Разместить объявление"))),
-        h("div", { class: "promo-ticket" },
-          h("span", null, "Продвижение в топ"),
-          h("b", null, promoPrice()),
-          h("small", null, "за " + days + " · одно объявление"))),
-      h("ul", { class: "perks promo-perks" }, [
-        ["crown", "Первые места", "В категории и в общем каталоге"],
-        ["star", "Отметка «Топ»", "Карточка заметнее остальных"],
-        ["home", "Лента на главной", "Блок «Топ-объявления»"],
-        ["clock", days.charAt(0).toUpperCase() + days.slice(1), "Срок можно продлевать"]
-      ].map(([ic, t, d]) => h("li", { class: "perk reveal" }, h("span", { class: "perk-ic" }, icon(ic)), h("div", null, h("b", null, t), h("small", null, d))))),
-      h("section", { class: "section" },
-        h("div", { class: "section-head" }, h("h2", null, "Как подключить")),
-        h("ol", { class: "steps" }, [
-          ["Откройте кабинет", "В списке своих объявлений нажмите «Продвинуть» у нужного товара."],
-          ["Отправьте заявку", "Это бесплатно и ни к чему не обязывает: заявку можно отозвать."],
-          ["Оплатите " + promoPrice(), PROMO.PAY_INFO || "Администратор свяжется с вами и пришлёт реквизиты."],
-          ["Объявление в топе", "Сразу после подтверждения оплаты, на " + days + "."]
-        ].map(([t, d], i) => h("li", { class: "step reveal" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d))))),
-      h("p", { class: "hint promo-note" }, "Продвигаемые объявления помечены и идут первыми при сортировке «Сначала новые» и «Популярные». При сортировке по цене порядок не меняется."));
-    reveal(view);
-  }
-
-  // Управление площадкой: заявки на продвижение и объявления в топе. Доступ проверяет база.
-  async function pageAdmin(alive) {
-    document.title = "Управление площадкой — " + C.SITE_NAME;
-    view.append(
-      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("a", { href: "#/account" }, "Личный кабинет"), icon("right"), h("span", null, "Управление площадкой")),
-      h("div", { class: "page-head" }, h("h1", null, "Управление площадкой")));
-    if (!user()) { view.append(loginPrompt("Войдите в аккаунт", "Раздел доступен администратору площадки.", "admin")); reveal(view); return; }
-    if (!DB13) {
-      view.append(stateBox("🧭", "Обновление базы не применено", "Продвижение включится после запуска файла supabase/update-13-promotion.sql в Supabase → SQL Editor."));
-      reveal(view); return;
-    }
-    const box = h("div", { class: "admin" }, h("div", { class: "state" }, h("div", { class: "spinner" })));
-    view.append(box);
-    const chk = await db.rpc("is_admin");
-    if (!alive()) return;
-    if (chk.error || chk.data !== true) {
-      box.replaceChildren(stateBox("🔐", "Нет доступа", "Этот раздел видит только администратор площадки."));
-      reveal(view); return;
-    }
-    const SELLER = "nickname,display_name,account_type,business_kind,company_name";
-    const reqList = h("div", { class: "admin-list" }), topList = h("div", { class: "admin-list" });
-    const reqCount = h("span", { class: "page-count" }), topCount = h("span", { class: "page-count" });
-    const thumbOf = (l) => h("a", { class: "my-thumb", href: "#/item/" + l.id, tabindex: "-1", "aria-hidden": "true" },
-      (l.photos || []).length ? h("img", Object.assign({ alt: "", loading: "lazy" }, imgSrc(l.photos[0]))) : catIcon(catOf(l.category)));
-    const who = (p) => (p ? h("a", { class: "link", href: "#/u/" + p.nickname }, sellerTitle(p) + " · @" + p.nickname) : h("span", { class: "muted" }, "Продавец"));
-    const act = async (btn, fn, okText) => {
-      btn.disabled = true;
-      const { error } = await fn();
-      if (error) { btn.disabled = false; toast("Ошибка: " + error.message, "error"); return; }
-      toast(okText, "success");
-      load();
-    };
-    async function load() {
-      const now = new Date().toISOString();
-      const [req, top] = await Promise.all([
-        db.from("promo_requests").select("id,created_at,days,listing:listings(id,title,price,currency,photos,category,promoted_until),seller:profiles(" + SELLER + ")")
-          .eq("status", "pending").order("created_at", { ascending: true }),
-        db.from("listings").select("id,title,price,currency,photos,category,promoted_until,seller:profiles(" + SELLER + ")")
-          .gt("promoted_until", now).order("promoted_until", { ascending: true })
-      ]);
-      if (!alive()) return;
-      if (req.error || top.error) { box.replaceChildren(errorState((req.error || top.error).message, () => router())); return; }
-      reqCount.textContent = req.data.length + " " + plural(req.data.length, "заявка", "заявки", "заявок");
-      topCount.textContent = top.data.length + " " + plural(top.data.length, "объявление", "объявления", "объявлений");
-      reqList.replaceChildren(...(req.data.length ? req.data.map((r) => {
-        const l = r.listing || { id: 0, title: "Объявление удалено" };
-        const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("check"), "Оплачено");
-        const no = h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text" }, "Отклонить");
-        yes.addEventListener("click", () => act(yes, () => db.rpc("promo_decide", { p_id: r.id, p_approve: true, p_days: PROMO.DAYS }), "Объявление поднято в топ на " + PROMO.DAYS + " дн."));
-        no.addEventListener("click", () => act(no, () => db.rpc("promo_decide", { p_id: r.id, p_approve: false }), "Заявка отклонена"));
-        return h("div", { class: "admin-row" }, thumbOf(l),
-          h("div", { class: "my-info" }, h("a", { class: "my-title", href: "#/item/" + l.id }, l.title),
-            h("div", { class: "my-meta" }, h("span", null, "№ " + l.id), h("span", null, "заявка " + relDate(r.created_at)), h("span", null, r.days + " дн."), who(r.seller))),
-          h("div", { class: "admin-actions" }, yes, no));
-      }) : [h("p", { class: "admin-empty" }, "Новых заявок нет.")]));
-      topList.replaceChildren(...(top.data.length ? top.data.map((l) => {
-        const more = h("button", { type: "button", class: "btn btn-soft btn-sm" }, "+" + PROMO.DAYS + " дн.");
-        const off = h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text" }, "Снять");
-        more.addEventListener("click", () => act(more, () => db.rpc("promo_grant", { p_listing: l.id, p_days: PROMO.DAYS }), "Срок продлён"));
-        off.addEventListener("click", () => act(off, () => db.rpc("promo_grant", { p_listing: l.id, p_days: 0 }), "Продвижение снято"));
-        return h("div", { class: "admin-row" }, thumbOf(l),
-          h("div", { class: "my-info" }, h("a", { class: "my-title", href: "#/item/" + l.id }, l.title),
-            h("div", { class: "my-meta" }, h("span", null, "№ " + l.id), h("span", { class: "promo-chip on" }, icon("crown"), "до " + fmtDay(l.promoted_until)), who(l.seller))),
-          h("div", { class: "admin-actions" }, more, off));
-      }) : [h("p", { class: "admin-empty" }, "Сейчас никто не продвигается.")]));
-      reveal(box);
-    }
-    // Ручное включение: например, оплата пришла без заявки
-    const numInput = h("input", { type: "number", min: "1", inputmode: "numeric", placeholder: "№ объявления", "aria-label": "Номер объявления" });
-    const daysInput = h("input", { type: "number", min: "1", max: "366", inputmode: "numeric", value: String(PROMO.DAYS), "aria-label": "Сколько дней" });
-    const grantBtn = h("button", { type: "submit", class: "btn btn-primary" }, icon("crown"), "Поднять в топ");
-    const grantForm = h("form", { class: "admin-grant" }, field("Номер объявления", numInput), field("Дней", daysInput), grantBtn);
-    grantForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const id = Number(numInput.value), d = Number(daysInput.value);
-      if (!(id > 0) || !(d > 0)) { toast("Укажите номер объявления и число дней", "error"); return; }
-      act(grantBtn, () => db.rpc("promo_grant", { p_listing: id, p_days: d }), "Объявление № " + id + " в топе").then(() => { grantBtn.disabled = false; numInput.value = ""; });
-    });
-    box.replaceChildren(
-      h("section", { class: "panel" }, h("div", { class: "admin-head" }, h("h2", null, "Заявки на продвижение"), reqCount),
-        h("p", { class: "hint" }, "Нажмите «Оплачено», когда деньги получены: объявление сразу поднимется в топ на " + PROMO.DAYS + " дн."), reqList),
-      h("section", { class: "panel" }, h("div", { class: "admin-head" }, h("h2", null, "Сейчас в топе"), topCount), topList),
-      h("section", { class: "panel" }, h("div", { class: "admin-head" }, h("h2", null, "Поднять вручную")),
-        h("p", { class: "hint" }, "Номер объявления указан на его странице в характеристиках."), grantForm));
-    await load();
   }
 
   /* ----- Удаление аккаунта и данных входа ----- */
@@ -2656,7 +2438,6 @@
         Object.entries(tabs).map(([k, label]) => h("button", { type: "button", class: "acc-tab" + (k === tab ? " on" : ""),
           "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab) rerender(k); } }, icon(TAB_ICO[k]), label)),
         h("a", { class: "acc-tab", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница"),
-        isAdmin ? h("a", { class: "acc-tab", href: "#/admin" }, icon("crown"), "Управление площадкой") : null,
         h("button", { type: "button", class: "acc-tab out", onclick: logout }, icon("logout"), "Выйти")));
     const content = h("div", { class: "acc-content" });
     const titles = { listings: "Мои объявления", profile: "Профиль", security: "Вход и безопасность" };
@@ -2702,14 +2483,7 @@
         if (!rows.length) { list.replaceChildren(emptyBox()); reveal(list); }
       };
       paintStats();
-      // Какие объявления ждут подтверждения оплаты продвижения
-      let waiting = new Set();
-      if (DB13 && rows.length) {
-        const pr = await db.from("promo_requests").select("listing_id").eq("user_id", u.id).eq("status", "pending");
-        if (!alive()) return;
-        waiting = new Set((pr.data || []).map((x) => x.listing_id));
-      }
-      list.replaceChildren(...(rows.length ? rows.map((r) => myRow(r, onDeleted, waiting.has(r.id))) : [emptyBox()]));
+      list.replaceChildren(...(rows.length ? rows.map((r) => myRow(r, onDeleted)) : [emptyBox()]));
       reveal(list);
       return;
     }
@@ -3302,15 +3076,13 @@
     [/^\/welcome$/, "welcome", pageWelcome],
     [/^\/u\/([A-Za-z0-9_.]{3,24})$/, "user", pageUser],
     [/^\/cart$/, "cart", pageCart],
-    [/^\/categories$/, "categories", pageCategories],
-    [/^\/promo$/, "promo", pagePromo],
-    [/^\/admin$/, "admin", pageAdmin]
+    [/^\/categories$/, "categories", pageCategories]
   ];
-  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog", admin: "account" };
+  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog" };
   const NEEDS_PROFILE = ["new", "edit", "account"];
 
   // «Назад» возвращает страницу такой, какой её оставили: с прокруткой и подгруженными товарами
-  const KEEP = ["home", "catalog", "item", "user", "categories", "rules", "privacy", "promo"];
+  const KEEP = ["home", "catalog", "item", "user", "categories", "rules", "privacy"];
   const pageCache = new Map();
   let curEntry = null;
   let histSeq = 0;
@@ -3432,11 +3204,11 @@
     paintTheme();
     updateFavBadges();
     updateCartBadges();
-    $$("[data-promo-link]").forEach((el) => { el.hidden = !DB13; });
-    $$("[data-promo-price]").forEach((el) => { el.textContent = promoPrice(); });
-    // Проверяем в фоне, применено ли обновление базы. Если состояние изменилось, страница перечитывается один раз.
-    db.from("listings").select("id,promoted_until").limit(1).then(({ error }) => {
-      const ok = !error, missing = !!error && (error.code === "42703" || /promoted_until/.test(error.message || ""));
+    // Проверяем в фоне, применено ли обновление базы (функция db_version). Если состояние изменилось,
+    // страница перечитывается один раз. Сбой сети состоянием не считается.
+    db.rpc("db_version").then(({ data, error }) => {
+      const ok = !error && Number(data) >= 13;
+      const missing = !!error && (error.code === "PGRST202" || /db_version/.test(error.message || ""));
       if ((ok && !DB13) || (missing && DB13)) {
         store.set("db13", ok);
         let once = false;
@@ -3450,18 +3222,13 @@
       /[?&](code|error|error_description)=/.test(location.search);
     try { const { data } = await db.auth.getSession(); session = data.session; } catch (e) { session = null; }
     if (user()) { try { await loadMyProfile(); } catch (e) {} }
-    const checkAdmin = () => {
-      if (!DB13 || !user()) { isAdmin = false; return Promise.resolve(); }
-      return db.rpc("is_admin").then(({ data }) => { isAdmin = data === true; }, () => { isAdmin = false; });
-    };
-    if (DB13 && user()) { try { await checkAdmin(); } catch (e) {} }
     paintAuth();
     db.auth.onAuthStateChange((event, s) => {
       const had = !!user();
       const prevId = had ? user().id : null;
       session = s;
-      if (!user()) { myProfile = null; isAdmin = false; }
-      else if (user().id !== prevId) setTimeout(() => { loadMyProfile(); checkAdmin(); }, 0);
+      if (!user()) myProfile = null;
+      else if (user().id !== prevId) setTimeout(() => { loadMyProfile(); }, 0);
       paintAuth();
       if (had && !user()) {
         const p = location.hash.replace(/^#/, "").split("?")[0];

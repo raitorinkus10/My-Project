@@ -270,7 +270,7 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
 .seller-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; color: var(--muted); }
 .owner-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 16px 18px; background: var(--brand-soft); box-shadow: none; }
 .owner-label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--brand-text); }
-.owner-actions { display: flex; gap: 8px; }
+.owner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-link { align-self: center; color: var(--muted); font-size: 13px; font-weight: 600; }
 .report-link:hover { color: var(--danger); }
 
@@ -635,7 +635,9 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
     background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); box-shadow: var(--sh-3);
   }
   .buy-bar-price { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-  .buy-bar-price .bar-price { font-size: clamp(17px, 5.4vw, 22px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* Цена не обрезается: если валюта не помещается рядом (крупный системный шрифт), она уходит на вторую строку */
+  .buy-bar-price .bar-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.18em; font-size: clamp(17px, 5.4vw, 22px); max-width: 100%; line-height: 1.1; }
+  .buy-bar-price .bar-price small { margin-left: 0; }
   .buy-bar-price s { font-size: 12px; color: var(--muted); }
   .buy-bar-call { width: 48px; padding: 0; }
   .buy-bar-cart { padding: 0 18px; }
@@ -777,6 +779,7 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .hero-chip { white-space: normal; }
   .quick-row { grid-template-columns: minmax(0, 1fr); }
   .ptab { padding: 14px 10px; font-size: 14px; }
+  .seller-sub .acc-badge { gap: 4px; padding: 0 6px; font-size: 11px; }
   .buy-bar { padding-left: 14px; }
   .buy-bar-cart { width: 48px; padding: 0; }
   .buy-bar-cart > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -796,67 +799,4 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .hc:nth-child(n + 7) { display: none; }
   .float { display: none; }
   body[data-route="item"] .ft { margin-bottom: calc(86px + env(safe-area-inset-bottom)); }
-}
-
-/* =================== Продвижение =================== */
-.promo-modal .ticks { margin-top: 4px; }
-.promo-offer { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 20px; background: var(--gold-soft); }
-.promo-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.promo-price b { font-family: var(--font-d); font-size: 36px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
-.promo-price span { font-size: 14px; font-weight: 600; color: var(--text-2); }
-.promo-state { display: flex; flex-direction: column; gap: 12px; }
-.promo-state > .spinner { align-self: center; margin: 8px 0; }
-.owner-actions { flex-wrap: wrap; }
-
-.promo-hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); gap: 48px; align-items: center; padding: 60px 68px; border-radius: 40px; }
-.promo-hero .eyebrow { color: #ffd98a; }
-.promo-hero h1 { margin-top: 14px; font-size: clamp(34px, 4.2vw, 64px); line-height: 1.05; letter-spacing: -0.045em; color: #fff; }
-.promo-hero h1 em {
-  font-family: var(--font-a); font-style: italic; font-weight: 500; letter-spacing: -0.02em; padding-right: 0.1em;
-  background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-}
-.promo-hero-copy p { margin-top: 18px; max-width: 52ch; font-size: 17px; line-height: 1.6; color: var(--inv-muted); }
-.promo-ticket {
-  justify-self: center; display: flex; flex-direction: column; gap: 6px; min-width: 240px; padding: 28px 32px; border-radius: 28px; transform: rotate(-3deg);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 40px 80px -32px rgba(0, 0, 0, 0.7);
-  transition: transform 0.6s var(--ease);
-}
-.promo-ticket:hover { transform: rotate(0deg) scale(1.03); }
-.promo-ticket span { font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, 0.85); }
-.promo-ticket b {
-  font-family: var(--font-d); font-size: 68px; font-weight: 800; letter-spacing: -0.05em; line-height: 1;
-  background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-}
-.promo-ticket small { font-size: 13.5px; font-weight: 600; color: var(--inv-muted); }
-.promo-note { margin-top: 28px; max-width: 80ch; }
-
-/* =================== Управление площадкой =================== */
-.admin { display: flex; flex-direction: column; gap: 20px; }
-.admin-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; }
-.admin-head h2 { font-size: 20px; }
-.admin-list { margin-top: 12px; }
-.admin-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
-.admin-row .my-thumb { width: 64px; height: 80px; }
-.admin-row .my-meta { align-items: center; gap: 4px 14px; }
-.admin-row .my-meta .link { font-size: 12.5px; }
-.admin-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.admin-empty { padding: 14px 0 2px; color: var(--muted); border-top: 1px solid var(--line); }
-.admin-grant { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 12px; align-items: end; margin-top: 12px; }
-.admin-grant input { max-width: none; }
-
-@media (max-width: 1099px) {
-  .promo-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 48px 40px; }
-  .promo-ticket { justify-self: start; }
-}
-@media (max-width: 759px) {
-  .promo-hero { margin: 0 -6px; padding: 32px 22px 28px; border-radius: 30px; }
-  .promo-hero-copy p { font-size: 15px; }
-  .promo-ticket { min-width: 0; padding: 22px 24px; }
-  .promo-ticket b { font-size: 54px; }
-  .admin-row { grid-template-columns: 56px minmax(0, 1fr); }
-  .admin-row .my-thumb { width: 56px; height: 70px; }
-  .admin-actions { grid-column: 1 / -1; justify-content: flex-start; }
-  .admin-grant { grid-template-columns: minmax(0, 1fr) 96px; }
-  .admin-grant .btn { grid-column: 1 / -1; }
 }

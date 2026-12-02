@@ -8,13 +8,13 @@ python3 -m http.server 8765 --bind 127.0.0.1 &
 
 cd tests
 node clip.js 360,412,1440 guest,fresh,shop 1      # обрезанный и вылезающий текст; последний аргумент — масштаб шрифта (1, 1.15, 1.3)
-node promo.js                                     # продвижение, 10 фото, старая и новая база
+node photos.js                                    # 10 фото в двух размерах, старая и новая база, равный порядок в каталоге
 node nav.js                                       # каталог-панель, «Назад» и «Вперёд»
 node transitions.js                               # переходы страниц и смена темы
 node themeperf.js 4                               # скорость смены темы при замедленном процессоре
 ```
 
-Роли в `clip.js`: `guest` — гость, `fresh` — новый пустой аккаунт частного лица, `shop` — магазин с объявлениями (он же администратор).
+Роли в `clip.js`: `guest` — гость, `fresh` — новый пустой аккаунт частного лица, `shop` — магазин с объявлениями.
 
 ## Обновления базы
 
@@ -23,6 +23,6 @@ node themeperf.js 4                               # скорость смены 
 ```bash
 createdb ytest
 psql -d ytest -f tests/db/setup.sql                       # роли, auth.uid(), таблицы с правилами доступа
-psql -d ytest -f supabase/update-13-promotion.sql         # само обновление (можно дважды)
-psql -d ytest -f tests/db/test.sql                        # 29 проверок: все строки должны начинаться с PASS
+psql -d ytest -f supabase/update-13-photos.sql            # само обновление (можно дважды)
+psql -d ytest -f tests/db/test.sql                        # 15 проверок: все строки должны начинаться с PASS
 ```
