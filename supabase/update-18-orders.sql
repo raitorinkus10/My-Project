@@ -62,7 +62,7 @@ create table if not exists public.orders (
   status text not null default 'new' check (status in ('new', 'accepted', 'sent', 'done', 'cancelled')),
   cancelled_by text check (cancelled_by in ('buyer', 'seller')),
   -- при доставке нужны город и адрес; при самовывозе — нет
-  constraint orders_address_check check (delivery = 'pickup' or (char_length(city) >= 2 and char_length(address) >= 3))
+  constraint orders_delivery_address_check check (delivery = 'pickup' or (char_length(city) >= 2 and char_length(address) >= 3))
 );
 create index if not exists orders_seller_idx on public.orders (seller_id, created_at desc);
 create index if not exists orders_buyer_idx on public.orders (buyer_id, created_at desc) where buyer_id is not null;

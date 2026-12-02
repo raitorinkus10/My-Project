@@ -7,9 +7,9 @@ const { install, fakeSession, freshSession } = require('./mock');
 const BASE = (process.argv[2] || 'http://127.0.0.1:8765').replace(/\/$/, '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROUTES = {
-  guest: ['/', '/catalog', '/catalog?cat=electronics', '/item/1', '/item/9', '/cart', '/categories', '/login', '/u/techmarket', '/u/ivan.k', '/favorites', '/rules', '/privacy', '/net-takoy'],
-  fresh: ['/account', '/account?tab=profile', '/account?tab=security', '/new', '/u/raitorinkus', '/welcome'],
-  shop: ['/account', '/account?tab=profile', '/new', '/edit/1', '/item/1'],
+  guest: ['/', '/catalog', '/catalog?cat=electronics', '/item/1', '/item/9', '/cart', '/categories', '/login', '/u/techmarket', '/u/ivan.k', '/favorites', '/rules', '/privacy', '/checkout/u-shop-a', '/net-takoy'],
+  fresh: ['/account', '/account?tab=profile', '/account?tab=security', '/account?tab=orders', '/checkout/u-shop-a', '/new', '/u/raitorinkus', '/welcome'],
+  shop: ['/account', '/account?tab=orders', '/account?tab=profile', '/new', '/edit/1', '/item/1'],
 };
 function png(w, h) {
   const crc = (buf) => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const b of buf) x = t[(x ^ b) & 0xff] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
@@ -41,7 +41,7 @@ function png(w, h) {
       await ctx.addInitScript((ss) => { try { localStorage.setItem('sb-kwgtwhonqvnhnhqgpdem-auth-token', JSON.stringify(ss)); } catch (e) {} }, sess);
       await ctx.route(/supabase\.co\/auth\/v1\/user/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sess.user) }));
     }
-    const p = await ctx.newPage(); await install(p);
+    const p = await ctx.newPage(); await install(p, { orders: true, userId: sess ? sess.user.id : undefined });
     let where = '';
     p.on('console', (m) => { if (/Content Security Policy|Refused to (load|execute|apply|connect|frame)/i.test(m.text())) note(m.text().replace(/\s+/g, ' ').slice(0, 230), where); });
     p.on('pageerror', (e) => errors.push(where + ': ' + e.message));

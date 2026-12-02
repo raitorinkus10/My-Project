@@ -7,7 +7,7 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
-select case when public.db_version() = 17 then 'PASS A1: номер обновления 17' else 'FAIL A1' end;
+select case when public.db_version() >= 17 then 'PASS A1: номер обновления не меньше 17' else 'FAIL A1' end;
 select case when variants = '[]'::jsonb then 'PASS A2: у старых объявлений вариантов нет, они не изменились' else 'FAIL A2' end from public.listings where id = 1;
 
 -- Продавец сохраняет варианты в своём объявлении

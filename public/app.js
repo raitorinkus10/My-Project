@@ -149,6 +149,9 @@
   const DB16 = store.get("db16", false) === true;
   // Обновление базы №17 (supabase/update-17-variants.sql): варианты товара в одном объявлении.
   const DB17 = store.get("db17", false) === true;
+  // Обновление базы №18 (supabase/update-18-orders.sql): заказы с адресом, раздел «Заказы» в кабинете,
+  // сохранённый адрес покупателя. Без него корзина только составляет сообщение продавцу.
+  const DB18 = store.get("db18", false) === true;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
   // Серверная часть сайта (Cloudflare Workers, папка worker/). Есть не на каждом адресе: на GitHub Pages её нет.
   // Сайт сам проверяет это при открытии и запоминает ответ; всё, что зависит от сервера, без него работает по-старому.
@@ -181,7 +184,18 @@
     const { data } = await db.from("profiles").select(PROFILE_FIELDS).eq("id", u.id).maybeSingle();
     myProfile = data || null;
     paintAuth();
+    loadNewOrders();
     return myProfile;
+  }
+  // Сколько новых заказов ждёт продавца: число на значке «Кабинет» и на вкладке «Заказы»
+  let newOrders = 0;
+  function paintOrderBadges() { paintBadge("[data-order-count]", newOrders); }
+  async function loadNewOrders() {
+    if (!DB18 || !user()) { newOrders = 0; paintOrderBadges(); return; }
+    const { count, error } = await db.from("orders").select("id", { count: "exact", head: true }).eq("seller_id", user().id).eq("status", "new");
+    if (error) return;
+    newOrders = count || 0;
+    paintOrderBadges();
   }
   function sellerTitle(p) {
     if (!p) return "Продавец";
@@ -232,6 +246,7 @@
     $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
     const hu = $("#hdUser .hd-ava");
     if (hu) hu.replaceChildren(u && myProfile ? avatarNode(myProfile) : icon("user"));
+    if (!u && newOrders) { newOrders = 0; paintOrderBadges(); }
   }
   async function logout() {
     try { await db.auth.signOut(); } catch (e) {}
@@ -885,7 +900,7 @@
       h("div", { class: "section-head" }, h("h2", null, "Как это работает")),
       h("ol", { class: "steps" }, [
         ["Найдите товар", "Каталог, поиск и фильтры по цене, городу и состоянию."],
-        ["Соберите корзину", "Добавьте товары и отправьте продавцу готовый текст заказа."],
+        ["Соберите корзину", DB18 ? "Добавьте товары и оформите заказ: продавец получит его с вашим адресом и телефоном." : "Добавьте товары и отправьте продавцу готовый текст заказа."],
         ["Оплатите продавцу", "Напрямую: при встрече или переводом по реквизитам из его профиля."],
         ["Оставьте отзыв", "Оценка помогает другим выбрать надёжного продавца."]
       ].map(([t, d], i) => h("li", { class: "step reveal" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
@@ -1880,7 +1895,7 @@
   }
 
   /* ----- Вход и регистрация ----- */
-  function safeNext(s) { return /^([a-z]+(\/\d+)?|u\/[a-z0-9_.]{3,24})$/.test(s || "") ? s : "account"; }
+  function safeNext(s) { return /^([a-z]+(\/\d+)?|u\/[a-z0-9_.]{3,24}|checkout\/[A-Za-z0-9-]{3,40})$/.test(s || "") ? s : "account"; }
   function authError(e) {
     const m = ((e && e.code) || "") + " " + ((e && e.message) || "");
     const l = m.toLowerCase();
@@ -2144,12 +2159,15 @@
           "Публичный профиль: ник, имя или название компании, тип аккаунта, город, описание и фото профиля.",
           "Если вы вошли через Google, Facebook или другой сервис, — имя и почту, которые он передал.",
           "Ваши объявления: текст, фото, цену, город и контакт для покупателей.",
-          "Отзывы и оценки, количество просмотров объявлений и жалобы посетителей."
+          "Отзывы и оценки, количество просмотров объявлений и жалобы посетителей.",
+          "Заказы: имя, телефон, адрес и комментарий, которые вы указали при оформлении, и список товаров.",
+          "Адрес и телефон для доставки, если вы сохранили их в личном кабинете."
         ]),
         block("eye", "Кто видит данные", [
           "Объявления, их фото, публичный профиль и отзывы видны всем посетителям сайта.",
           "Контакт в объявлении видят все или только вошедшие пользователи — как выберет продавец.",
           "Почту и телефон, через которые вы вошли, другие посетители не видят.",
+          "Заказ видят только вы и продавец, которому он отправлен. Сохранённый адрес доставки видите только вы.",
           "Данные хранятся в сервисе Supabase. Мы не продаём и не передаём их третьим лицам."
         ]),
         block("shield", "В вашем браузере", [
@@ -2613,7 +2631,8 @@
     const meta = u.user_metadata || {};
     const p = myProfile;
     document.title = "Личный кабинет — " + C.SITE_NAME;
-    const tabs = { listings: "Объявления", profile: "Профиль", security: "Вход и безопасность" };
+    const tabs = DB18 ? { listings: "Объявления", orders: "Заказы", profile: "Профиль", security: "Вход и безопасность" }
+      : { listings: "Объявления", profile: "Профиль", security: "Вход и безопасность" };
     let tab = tabs[params.get("tab")] ? params.get("tab") : "listings";
     const rerender = (t) => { history.replaceState(null, "", location.pathname + "#/account?tab=" + t); router(); };
 
@@ -2644,7 +2663,7 @@
     });
 
     const statCount = h("dd", null, "…"), statViews = h("dd", null, "…"), statRating = h("dd", null, "…");
-    const TAB_ICO = { listings: "list", profile: "user", security: "shield" };
+    const TAB_ICO = { listings: "list", orders: "bag", profile: "user", security: "shield" };
     const aside = h("aside", { class: "acc-aside" },
       h("div", { class: "acc-card" },
         avatarWrap,
@@ -2658,17 +2677,19 @@
         h("div", null, h("dt", null, "Рейтинг"), statRating)),
       h("nav", { class: "acc-nav", "aria-label": "Разделы кабинета" },
         Object.entries(tabs).map(([k, label]) => h("button", { type: "button", class: "acc-tab" + (k === tab ? " on" : ""),
-          "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab) rerender(k); } }, icon(TAB_ICO[k]), label)),
+          "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab) rerender(k); } }, icon(TAB_ICO[k]), label,
+          k === "orders" ? h("span", { class: "badge", "data-order-count": true, hidden: true }) : null)),
         h("a", { class: "acc-tab", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница"),
         h("button", { type: "button", class: "acc-tab out", onclick: logout }, icon("logout"), "Выйти")));
     const content = h("div", { class: "acc-content" });
-    const titles = { listings: "Мои объявления", profile: "Профиль", security: "Вход и безопасность" };
+    const titles = { listings: "Мои объявления", orders: "Заказы", profile: "Профиль", security: "Вход и безопасность" };
     content.append(h("div", { class: "acc-title" }, h("h1", null, titles[tab]),
       tab === "listings" ? h("a", { class: "btn btn-accent", href: "#/new" }, icon("plus"), "Разместить") : null));
 
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Личный кабинет")),
       h("div", { class: "acc-layout" }, aside, content));
+    paintOrderBadges();
 
     loadRatings(u.id).then((r) => {
       if (!alive()) return;
@@ -2718,6 +2739,50 @@
       statViews.textContent = fmtNum(rows.reduce((s, r) => s + (r.views || 0), 0));
     });
 
+    /* --- Вкладка «Заказы» --- */
+    if (tab === "orders") {
+      const box = h("div", { class: "orders" }, h("div", { class: "state" }, h("div", { class: "spinner" })));
+      content.append(box);
+      reveal(view);
+      const [inc, out] = await Promise.all([
+        db.from("orders").select(ORDER_FIELDS).eq("seller_id", u.id).order("created_at", { ascending: false }).limit(200),
+        db.from("orders").select(ORDER_FIELDS).eq("buyer_id", u.id).order("created_at", { ascending: false }).limit(200)]);
+      if (!alive()) return;
+      if (inc.error || out.error) { box.replaceChildren(errorState((inc.error || out.error).message, () => router())); return; }
+      const incoming = inc.data || [], mine = out.data || [];
+      const sellers = new Map();
+      const sellerIds = Array.from(new Set(mine.map((o) => o.seller_id)));
+      if (sellerIds.length) {
+        const r = await db.from("profiles").select(PROFILE_FIELDS).in("id", sellerIds);
+        if (!alive()) return;
+        (r.data || []).forEach((x) => sellers.set(x.id, x));
+      }
+      newOrders = incoming.filter((o) => o.status === "new").length;
+      paintOrderBadges();
+      // Что показывать: заказы мне (я продавец) или мои покупки; текущие или завершённые
+      let sub = params.get("sub") === "out" || (params.get("sub") !== "in" && !incoming.length && mine.length) ? "out" : "in";
+      let scope = "open";
+      const subSeg = seg("osub", [["in", "Мне заказали"], ["out", "Мои покупки"]], sub);
+      const scopeSeg = seg("oscope", [["open", "Текущие"], ["closed", "Завершённые"]], scope);
+      const list = h("div", { class: "ord-list" });
+      const paint = () => {
+        const src = sub === "in" ? incoming : mine;
+        const rows = src.filter((o) => ORDER_OPEN.includes(o.status) === (scope === "open"));
+        if (rows.length) list.replaceChildren(...rows.map((o) => orderCard(o, sub === "in", sellers.get(o.seller_id), paint)));
+        else if (scope === "closed") list.replaceChildren(stateBox("📭", "Завершённых заказов нет", "Здесь появятся выполненные и отменённые заказы."));
+        else if (sub === "in") list.replaceChildren(stateBox("📭", "Новых заказов нет", "Когда покупатель оформит заказ на ваши товары, он появится здесь — с телефоном и адресом.",
+          h("a", { class: "btn btn-primary", href: "#/new" }, icon("plus"), "Разместить объявление")));
+        else list.replaceChildren(stateBox("📭", "Вы пока ничего не заказывали", "Добавьте товары в корзину и нажмите «Оформить заказ».",
+          h("a", { class: "btn btn-primary", href: "#/catalog" }, "Перейти в каталог")));
+        reveal(list);
+      };
+      subSeg.addEventListener("change", () => { sub = subSeg.querySelector("input:checked").value; paint(); });
+      scopeSeg.addEventListener("change", () => { scope = scopeSeg.querySelector("input:checked").value; paint(); });
+      box.replaceChildren(h("div", { class: "ord-filters" }, subSeg, scopeSeg), list);
+      paint();
+      return;
+    }
+
     /* --- Вкладка «Профиль» --- */
     if (tab === "profile") {
       const contactIn = h("input", { maxlength: 100, value: meta.phone || "", placeholder: "+373 69 123 456 или @username", "aria-label": "Контакт" });
@@ -2747,7 +2812,9 @@
       content.append(h("div", { class: "acc-grid" },
         h("section", { class: "panel reveal" }, h("h2", null, "Публичный профиль"),
           profileForm({ profile: p, submitLabel: "Сохранить профиль", onSaved: () => { toast("Профиль сохранён", "success"); rerender("profile"); } })),
-        h("section", { class: "panel reveal" }, h("h2", null, "Контакты и приватность"), privForm)));
+        h("div", { class: "stack" },
+          h("section", { class: "panel reveal" }, h("h2", null, "Контакты и приватность"), privForm),
+          DB18 ? buyerInfoPanel(alive) : null)));
       reveal(view);
       return;
     }
@@ -2869,13 +2936,277 @@
       "\nИтого: " + sumText(items) + "\nТовары ещё в наличии? Как удобнее забрать?";
   }
 
+  /* ----- Заказы (обновление базы №18) ----- */
+  const ORDER_STATUS = { new: "Новый", accepted: "Принят", sent: "Отправлен", done: "Выполнен", cancelled: "Отменён" };
+  const ORDER_OPEN = ["new", "accepted", "sent"];
+  const ORDER_FIELDS = "id,created_at,updated_at,seller_id,buyer_id,buyer_name,buyer_phone,delivery,city,address,comment,items,status,cancelled_by";
+  function fmtPhone(p) {
+    const m = String(p || "").match(/^\+373(\d{2})(\d{3})(\d{3})$/);
+    return m ? "+373 " + m[1] + " " + m[2] + " " + m[3] : String(p || "");
+  }
+  // Состав заказа хранится снимком: t — название, v — вариант, q — количество, p — цена, c — валюта, ph — фото
+  function orderItems(o) {
+    return (Array.isArray(o && o.items) ? o.items : []).map((x) => ({
+      id: x.id, title: String(x.t || "Товар"), price: x.p === undefined ? null : x.p, currency: x.c || "MDL", _v: x.v || "", _q: clampQty(x.q), photo: x.ph || null }));
+  }
+  const deliveryText = (o) => (o.delivery === "pickup" ? "Самовывоз" : "Доставка: " + [o.city, o.address].filter(Boolean).join(", "));
+  // Данные покупателя для заказа. У вошедшего — в базе (видит только он), у гостя — в этом браузере.
+  async function loadBuyerInfo() {
+    const local = store.get("buyer", null) || {};
+    if (!DB18 || !user()) return local;
+    const { data } = await db.from("buyer_info").select("full_name,phone,city,address").eq("user_id", user().id).maybeSingle();
+    return data ? { name: data.full_name, phone: data.phone, city: data.city, address: data.address } : {};
+  }
+  // Маленькая строка товара: в заказе и в сводке оформления
+  function orderItemRow(x) {
+    const thumb = h("a", { class: "ord-thumb", href: "#/item/" + x.id, tabindex: "-1", "aria-hidden": "true" });
+    const ph = x.photo || (x.photos && x.photos[0]);
+    if (ph) {
+      const img = h("img", Object.assign({ alt: "", loading: "lazy", decoding: "async" }, imgSrc(ph)));
+      img.addEventListener("error", () => thumb.replaceChildren(icon("bag")));
+      thumb.append(img);
+    } else thumb.append(icon("bag"));
+    // Справа — сумма за строку; если штук несколько, цена за штуку подписана под названием
+    const priced = x.price !== null && x.price !== undefined;
+    const sub = [x._v, x._q + " шт." + (priced && x._q > 1 ? " по " + fmtPrice(x) : "")].filter(Boolean).join(" · ");
+    return h("div", { class: "ord-item" }, thumb,
+      h("div", { class: "ord-item-info" }, h("a", { class: "ord-item-title", href: "#/item/" + x.id }, x.title), h("small", null, sub)),
+      h("b", { class: "ord-item-price" }, priced ? fmtMoney(Number(x.price) * x._q, x.currency) : fmtPrice(x)));
+  }
+
+  async function pageCheckout(alive, m) {
+    const sid = m[1];
+    document.title = "Оформление заказа — " + C.SITE_NAME;
+    const crumbs = h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("a", { href: "#/cart" }, "Корзина"), icon("right"), h("span", null, "Оформление заказа"));
+    view.append(crumbs, h("div", { class: "page-head" }, h("h1", null, "Оформление заказа")));
+    const toCart = () => h("a", { class: "btn btn-primary", href: "#/cart" }, "Вернуться в корзину");
+    const stop = (ic, title, text, action) => { view.append(stateBox(ic, title, text, action)); reveal(view); };
+    if (!DB18) { stop("🧭", "Оформление заказа пока недоступно", "Напишите продавцу из корзины: там есть готовый текст заказа.", toCart()); return; }
+    if (!cart.length) { stop("cart", "Корзина пуста", "Добавьте товары, чтобы оформить заказ.", h("a", { class: "btn btn-primary", href: "#/catalog" }, "Перейти в каталог")); return; }
+    if (user() && user().id === sid) { stop("🧭", "Это ваши объявления", "Оформить заказ у самого себя нельзя.", toCart()); return; }
+
+    const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
+    view.append(loading);
+    const [res, saved] = await Promise.all([
+      db.from("listings").select(CART_SELECT).in("id", Array.from(new Set(cart.map((l) => l.id)))).eq("user_id", sid),
+      loadBuyerInfo().catch(() => ({}))]);
+    if (!alive()) return;
+    loading.remove();
+    if (res.error) { view.append(errorState(res.error.message, () => router())); return; }
+    const byId = new Map((res.data || []).map((d) => [d.id, d]));
+    // _gone — у объявления теперь другие варианты: такой товар надо выбрать заново
+    const items = cart.filter((l) => byId.has(l.id)).map((l) => {
+      const src = byId.get(l.id), vs = variantsOf(src);
+      const known = l.v ? vs.some((v) => v.n === l.v) : !vs.length;
+      return Object.assign({}, withVariant(src, l.v), { _v: l.v, _q: l.q, _gone: !known });
+    });
+    if (!items.length) { stop("cart", "У этого продавца в корзине ничего нет", "Возможно, товары уже убрали из корзины или сняли с продажи.", toCart()); return; }
+    const s = items[0].seller;
+    const gone = items.filter((x) => x._gone);
+
+    // Сводка заказа
+    const summary = h("aside", { class: "cart-summary" },
+      h("div", { class: "panel" },
+        h("h2", null, "Ваш заказ"),
+        s ? h("a", { class: "seller", href: "#/u/" + s.nickname }, avatarNode(s, "avatar-md"),
+          h("div", { class: "seller-info" }, h("b", null, sellerTitle(s)), h("span", { class: "seller-sub" }, badgeNode(s)))) : null,
+        h("div", { class: "ord-items" }, items.map(orderItemRow)),
+        h("div", { class: "sum-row" }, h("span", null, "Итого"), h("b", { class: "sum-total" }, sumText(items))),
+        h("p", { class: "buy-note" }, icon("shield"), "Оплата — напрямую продавцу: при получении или по его реквизитам. Сайт деньги не принимает.")));
+
+    if (gone.length) {
+      view.append(h("div", { class: "cart-layout checkout-layout" },
+        stateBox("⚠️", "Выберите вариант заново", "У товара «" + gone[0].title + "» изменились варианты. Откройте его страницу, выберите вариант и добавьте в корзину ещё раз.",
+          h("a", { class: "btn btn-primary", href: "#/item/" + gone[0].id }, "Открыть товар")), summary));
+      reveal(view);
+      return;
+    }
+
+    // Форма
+    const u = user();
+    const nameIn = h("input", { name: "name", maxlength: 60, autocomplete: "name", placeholder: "Как к вам обращаться", "aria-label": "Имя",
+      value: saved.name || (u && myProfile && myProfile.account_type !== "business" ? myProfile.display_name || "" : "") });
+    const phoneIn = h("input", { name: "phone", type: "tel", inputmode: "tel", maxlength: 20, autocomplete: "tel", placeholder: "+373 69 123 456", "aria-label": "Телефон", value: saved.phone ? fmtPhone(saved.phone) : "" });
+    const delivSeg = seg("delivery", [["delivery", "Доставка"], ["pickup", "Самовывоз"]], saved.delivery === "pickup" ? "pickup" : "delivery");
+    const cityBox = cityPicker("city", saved.city || (u && myProfile ? myProfile.city : ""), "Выберите город");
+    const addrIn = h("textarea", { name: "address", rows: 2, maxlength: 200, autocomplete: "street-address", placeholder: "Улица, дом, квартира", "aria-label": "Адрес" });
+    addrIn.value = saved.address || "";
+    const commentIn = h("textarea", { name: "comment", rows: 2, maxlength: 500, placeholder: "Например: позвоните после 18:00", "aria-label": "Комментарий" });
+    const addrWrap = h("div", { class: "stack" },
+      field("Город", cityBox),
+      field("Адрес доставки", addrIn, "Как доставить и сколько это стоит, продавец уточнит по телефону."));
+    const remember = h("input", { type: "checkbox", checked: true });
+    const btn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, icon("send"), "Отправить заказ продавцу");
+    const form = h("form", { class: "panel stack checkout-form reveal", novalidate: true },
+      h("h2", null, "Кому и куда"),
+      field("Имя", nameIn),
+      field("Телефон", phoneIn, "Номер Молдовы. По нему продавец свяжется с вами."),
+      field("Как получите", delivSeg),
+      addrWrap,
+      field("Комментарий продавцу", commentIn, "Необязательно."),
+      h("label", { class: "check" }, remember, h("span", null, u ? "Запомнить адрес и телефон в моём кабинете" : "Запомнить на этом устройстве",
+        h("small", { class: "muted" }, u ? "Эти данные видите только вы. Изменить их можно в кабинете, вкладка «Профиль»." : "В следующий раз поля заполнятся сами."))),
+      u ? null : h("p", { class: "form-note" }, icon("user"),
+        h("span", null, h("a", { href: "#/login?next=" + encodeURIComponent("checkout/" + sid) }, "Войдите"), ", чтобы видеть свои заказы в кабинете и не вводить адрес заново. Можно оформить и без входа.")),
+      btn);
+    const paintDelivery = () => { addrWrap.hidden = new FormData(form).get("delivery") === "pickup"; };
+    delivSeg.addEventListener("change", paintDelivery);
+    paintDelivery();
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = nameIn.value.trim(), phone = normPhone(phoneIn.value);
+      const delivery = new FormData(form).get("delivery") === "pickup" ? "pickup" : "delivery";
+      const city = cityBox.value, address = addrIn.value.trim(), comment = commentIn.value.trim();
+      const fail = (el, msg) => { toast(msg, "error"); el.focus(); };
+      if (name.length < 2) { fail(nameIn, "Укажите имя"); return; }
+      if (!phone) { fail(phoneIn, "Укажите номер телефона Молдовы: +373 и 8 цифр"); return; }
+      if (delivery === "delivery" && city.length < 2) { fail(cityBox, "Выберите город"); return; }
+      if (delivery === "delivery" && address.length < 3) { fail(addrIn, "Укажите адрес доставки"); return; }
+      btn.disabled = true;
+      const { data: no, error } = await db.rpc("place_order", {
+        p_seller: sid, p_items: items.map((x) => ({ id: x.id, v: x._v || "", q: x._q })),
+        p_name: name, p_phone: phone, p_city: delivery === "delivery" ? city : "", p_address: delivery === "delivery" ? address : "",
+        p_delivery: delivery, p_comment: comment });
+      if (error) { btn.disabled = false; toast(error.message || "Не удалось оформить заказ", "error"); return; }
+      // Запоминаем данные: у вошедшего — в базе, у гостя — в браузере. При самовывозе прежний адрес не стираем.
+      if (remember.checked) {
+        if (user()) {
+          const row = { user_id: user().id, full_name: name, phone, updated_at: new Date().toISOString() };
+          if (delivery === "delivery") { row.city = city; row.address = address; }
+          await db.from("buyer_info").upsert(row).then(() => {}, () => {});
+        } else {
+          const old = store.get("buyer", null) || {};
+          store.set("buyer", { name, phone, delivery, city: delivery === "delivery" ? city : old.city || "", address: delivery === "delivery" ? address : old.address || "" });
+        }
+      } else if (!user()) store.del("buyer");
+      cart = cart.filter((l) => !items.some((x) => x.id === l.id && x._v === l.v));
+      saveCart();
+      if (!alive()) return;
+      document.title = "Заказ отправлен — " + C.SITE_NAME;
+      view.replaceChildren(crumbs, h("div", { class: "state order-done reveal" },
+        h("div", { class: "state-ico ok" }, icon("check")),
+        h("h2", null, "Заказ № " + no + " отправлен"),
+        h("p", null, (s ? "Продавец «" + sellerTitle(s) + "»" : "Продавец") + " получил заказ и свяжется с вами по номеру " + fmtPhone(phone) + "."),
+        h("div", { class: "ord-items" }, items.map(orderItemRow)),
+        h("div", { class: "sum-row" }, h("span", null, "Итого"), h("b", { class: "sum-total" }, sumText(items))),
+        payBox(s),
+        h("div", { class: "order-done-btns" },
+          user() ? h("a", { class: "btn btn-primary", href: "#/account?tab=orders&sub=out" }, "Мои заказы") : null,
+          cart.length ? h("a", { class: "btn " + (user() ? "btn-ghost" : "btn-primary"), href: "#/cart" }, "Вернуться в корзину") : null,
+          h("a", { class: "btn btn-ghost", href: "#/catalog" }, "Продолжить покупки"))));
+      reveal(view);
+      window.scrollTo(0, 0);
+    });
+
+    view.append(h("div", { class: "cart-layout checkout-layout" }, form, summary));
+    reveal(view);
+  }
+
+  // Карточка заказа в кабинете. asSeller — заказ пришёл мне как продавцу; иначе это моя покупка.
+  function orderCard(o, asSeller, seller, onChange) {
+    const its = orderItems(o);
+    const acts = h("div", { class: "ord-acts" });
+    const setStatus = async (status, b) => {
+      b.disabled = true;
+      const { error } = await db.rpc("set_order_status", { p_id: o.id, p_status: status });
+      b.disabled = false;
+      if (error) { toast(error.message || "Не удалось изменить заказ", "error"); return; }
+      if (asSeller && o.status === "new") { newOrders = Math.max(0, newOrders - 1); paintOrderBadges(); }
+      o.status = status;
+      if (status === "cancelled") o.cancelled_by = asSeller ? "seller" : "buyer";
+      toast("Заказ № " + o.id + ": " + ORDER_STATUS[status].toLowerCase(), "success");
+      onChange();
+    };
+    const confirmCancel = (b) => {
+      const yes = h("button", { type: "button", class: "btn btn-danger btn-block" }, "Отменить заказ");
+      yes.addEventListener("click", () => { closeModal(); setStatus("cancelled", b); });
+      openModal(h("div", { class: "modal" },
+        h("div", { class: "modal-head" }, h("h3", null, "Отменить заказ № " + o.id + "?"),
+          h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
+        h("p", { class: "muted" }, asSeller ? "Покупатель увидит, что заказ отменён продавцом. Вернуть заказ после отмены нельзя." : "Продавец увидит, что вы отменили заказ. Вернуть заказ после отмены нельзя."),
+        h("div", { class: "modal-actions" },
+          h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Не отменять"), yes)));
+    };
+    const act = (label, status, cls, ic) => {
+      const b = h("button", { type: "button", class: "btn " + cls }, ic ? icon(ic) : null, label);
+      b.addEventListener("click", () => (status === "cancelled" ? confirmCancel(b) : setStatus(status, b)));
+      return b;
+    };
+    if (asSeller) {
+      if (o.status === "new") acts.append(act("Принять заказ", "accepted", "btn-primary", "check"), act("Отклонить", "cancelled", "btn-ghost"));
+      else if (o.status === "accepted") acts.append(act("Отправлен", "sent", "btn-primary", "send"), act("Выполнен", "done", "btn-ghost", "check"), act("Отменить", "cancelled", "btn-ghost"));
+      else if (o.status === "sent") acts.append(act("Выполнен", "done", "btn-primary", "check"), act("Отменить", "cancelled", "btn-ghost"));
+    } else if (o.status === "new") acts.append(act("Отменить заказ", "cancelled", "btn-ghost"));
+
+    const row = (k, v) => h("div", null, h("dt", null, k), h("dd", null, v));
+    const who = asSeller
+      ? h("dl", { class: "ord-who" },
+          row("Покупатель", o.buyer_name),
+          row("Телефон", h("a", { href: "tel:" + o.buyer_phone }, fmtPhone(o.buyer_phone))),
+          row("Получение", deliveryText(o)),
+          o.comment ? row("Комментарий", o.comment) : null)
+      : h("dl", { class: "ord-who" },
+          row("Продавец", seller ? h("a", { href: "#/u/" + seller.nickname }, sellerTitle(seller)) : "Продавец"),
+          row("Получение", deliveryText(o)),
+          o.comment ? row("Комментарий", o.comment) : null);
+    const note = o.status === "cancelled" && o.cancelled_by
+      ? h("p", { class: "ord-note" }, o.cancelled_by === "seller" ? "Заказ отменил продавец." : "Заказ отменил покупатель.")
+      : !asSeller && o.status === "new" ? h("p", { class: "ord-note" }, "Продавец ещё не ответил. Он свяжется с вами по телефону.")
+      : !asSeller && o.status === "done" && seller ? h("p", { class: "ord-note" }, "Заказ выполнен. ", h("a", { href: "#/u/" + seller.nickname }, "Оставьте отзыв о продавце"), ".")
+      : null;
+    return h("article", { class: "ord-card panel reveal", "data-order": o.id, "data-status": o.status },
+      h("div", { class: "ord-head" },
+        h("div", null, h("b", { class: "ord-no" }, "Заказ № " + o.id), h("small", null, relDate(o.created_at))),
+        h("span", { class: "ord-st st-" + o.status }, ORDER_STATUS[o.status] || o.status)),
+      h("div", { class: "ord-items" }, its.map(orderItemRow)),
+      h("div", { class: "ord-total" }, h("span", null, "Итого"), h("b", null, sumText(its))),
+      who, note,
+      !asSeller && ORDER_OPEN.includes(o.status) ? payBox(seller) : null,
+      acts.childNodes.length ? acts : null);
+  }
+
+  // Адрес и телефон покупателя для заказов (кабинет, вкладка «Профиль»). Эти данные видит только владелец.
+  function buyerInfoPanel(alive) {
+    const nameIn = h("input", { maxlength: 60, autocomplete: "name", placeholder: "Как к вам обращаться", "aria-label": "Имя получателя" });
+    const phoneIn = h("input", { type: "tel", inputmode: "tel", maxlength: 20, autocomplete: "tel", placeholder: "+373 69 123 456", "aria-label": "Телефон получателя" });
+    const cityWrap = h("div", null, cityPicker("bcity", "", "Выберите город"));
+    const addrIn = h("textarea", { rows: 2, maxlength: 200, autocomplete: "street-address", placeholder: "Улица, дом, квартира", "aria-label": "Адрес доставки" });
+    const save = h("button", { type: "submit", class: "btn btn-primary btn-block", disabled: true }, "Сохранить адрес");
+    const form = h("form", { class: "stack buyer-form", novalidate: true },
+      field("Имя получателя", nameIn), field("Телефон", phoneIn, "Номер Молдовы."),
+      field("Город", cityWrap), field("Адрес", addrIn),
+      h("p", { class: "muted small note" }, icon("lock"), "Эти данные видите только вы. Они подставляются при оформлении заказа, а продавец получает их только вместе с вашим заказом."),
+      save);
+    db.from("buyer_info").select("full_name,phone,city,address").eq("user_id", user().id).maybeSingle().then(({ data }) => {
+      if (!alive()) return;
+      if (data) {
+        nameIn.value = data.full_name || ""; phoneIn.value = data.phone ? fmtPhone(data.phone) : ""; addrIn.value = data.address || "";
+        cityWrap.replaceChildren(cityPicker("bcity", data.city || "", "Выберите город"));
+      }
+      save.disabled = false;
+    }, () => { save.disabled = false; });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = phoneIn.value.trim() ? normPhone(phoneIn.value) : "";
+      if (phone === null) { toast("Укажите номер телефона Молдовы: +373 и 8 цифр", "error"); phoneIn.focus(); return; }
+      save.disabled = true;
+      const { error } = await db.from("buyer_info").upsert({ user_id: user().id, full_name: nameIn.value.trim(), phone, city: cityWrap.firstChild.value, address: addrIn.value.trim(), updated_at: new Date().toISOString() });
+      save.disabled = false;
+      if (error) { toast("Не удалось сохранить: " + error.message, "error"); return; }
+      toast("Адрес сохранён", "success");
+    });
+    return h("section", { class: "panel reveal" }, h("h2", null, "Адрес для заказов"), form);
+  }
+
   async function pageCart(alive) {
     document.title = "Корзина — " + C.SITE_NAME;
     const countEl = h("span", { class: "page-count" });
     view.append(
       h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Корзина")),
       h("div", { class: "page-head" }, h("h1", null, "Корзина"), countEl));
-    const emptyBox = () => stateBox("cart", "Корзина пуста", "Добавляйте товары кнопкой «В корзину», а потом оформите их у продавца одним сообщением.",
+    const emptyBox = () => stateBox("cart", "Корзина пуста", DB18 ? "Добавляйте товары кнопкой «В корзину», а потом оформите заказ: продавец получит его в личном кабинете."
+      : "Добавляйте товары кнопкой «В корзину», а потом оформите их у продавца одним сообщением.",
       h("a", { class: "btn btn-primary", href: "#/catalog" }, "Перейти в каталог"));
     if (!cart.length) { view.append(emptyBox()); reveal(view); return; }
 
@@ -2906,7 +3237,8 @@
           h("div", null, h("dt", null, "Товары"), h("dd", null, sumCount)),
           h("div", null, h("dt", null, "Продавцы"), h("dd", null, sumSellers))),
         h("div", { class: "sum-row" }, h("span", null, "Итого"), sumTotal),
-        h("p", { class: "buy-note" }, icon("shield"), "Оплата и получение — напрямую у продавца. Нажмите «Оформить у продавца» в его блоке."),
+        h("p", { class: "buy-note" }, icon("shield"), DB18 ? "Оплата и получение — напрямую у продавца. Нажмите «Оформить заказ» в его блоке: продавец получит заказ с вашим адресом и телефоном."
+          : "Оплата и получение — напрямую у продавца. Нажмите «Оформить у продавца» в его блоке."),
         h("a", { class: "btn btn-ghost btn-block", href: "#/catalog" }, "Продолжить покупки")));
     const paintSummary = () => {
       const sellers = new Set(items.map((x) => x.user_id)).size;
@@ -2926,7 +3258,11 @@
       const rows = h("div", { class: "cart-rows" });
       const subtotal = h("b");
       const contactSlot = h("div", { class: "cart-contact" });
-      const orderBtn = h("button", { type: "button", class: "btn btn-primary" }, icon("chat"), "Оформить у продавца");
+      // С обновлением базы №18 главный путь — заказ с адресом (его получает продавец в кабинете);
+      // сообщение продавцу остаётся запасным. У своих объявлений оформления нет.
+      const own = !!(user() && s && user().id === s.id);
+      const checkoutBtn = DB18 && s && !own ? h("a", { class: "btn btn-primary", href: "#/checkout/" + s.id }, icon("bag"), "Оформить заказ") : null;
+      const orderBtn = h("button", { type: "button", class: "btn " + (checkoutBtn ? "btn-ghost" : "btn-primary") }, icon("chat"), checkoutBtn ? "Написать продавцу" : "Оформить у продавца");
       const paintSub = () => { subtotal.textContent = sumText(list); };
       const group = h("section", { class: "cart-group panel reveal" },
         h("div", { class: "cart-group-head" },
@@ -2936,7 +3272,7 @@
               h("span", { class: "seller-sub" }, badgeNode(s), h("span", { class: "card-rating", "data-uid": s.id }))))
             : h("b", null, list[0].seller_name || "Продавец")),
         rows,
-        h("div", { class: "cart-group-foot" }, h("span", null, "У этого продавца: ", subtotal), orderBtn),
+        h("div", { class: "cart-group-foot" }, h("span", null, "У этого продавца: ", subtotal), h("div", { class: "cart-foot-btns" }, checkoutBtn, orderBtn)),
         contactSlot);
       list.forEach((it) => {
         const c = catOf(it.category);
@@ -3323,9 +3659,10 @@
     [/^\/welcome$/, "welcome", pageWelcome],
     [/^\/u\/([A-Za-z0-9_.]{3,24})$/, "user", pageUser],
     [/^\/cart$/, "cart", pageCart],
+    [/^\/checkout\/([A-Za-z0-9-]{3,40})$/, "checkout", pageCheckout],
     [/^\/categories$/, "categories", pageCategories]
   ];
-  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog" };
+  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog", checkout: "cart" };
   const NEEDS_PROFILE = ["new", "edit", "account"];
 
   // «Назад» возвращает страницу такой, какой её оставили: с прокруткой и подгруженными товарами
@@ -3458,10 +3795,11 @@
       const missing = !!error && (error.code === "PGRST202" || /db_version/.test(error.message || ""));
       if (error && !missing) return;
       const v = missing ? 0 : Number(data) || 0;
-      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17) {
+      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17 || (v >= 18) !== DB18) {
         store.set("db13", v >= 13);
         store.set("db16", v >= 16);
         store.set("db17", v >= 17);
+        store.set("db18", v >= 18);
         let once = false;
         try { once = sessionStorage.getItem("db13flip") === "1"; sessionStorage.setItem("db13flip", "1"); } catch (e) { once = true; }
         if (!once) location.reload();

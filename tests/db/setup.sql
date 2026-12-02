@@ -32,7 +32,8 @@ create policy l_ins on public.listings for insert to authenticated with check (u
 create policy l_upd on public.listings for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy l_del on public.listings for delete to authenticated using (user_id = auth.uid());
 alter table public.listings add column contact text not null default '+373 00 000 000';
-grant select (id, created_at, user_id, title, photos) on public.listings to anon;
+alter table public.listings add column price numeric, add column currency text not null default 'MDL';
+grant select (id, created_at, user_id, title, photos, price, currency) on public.listings to anon;
 grant select, insert, update, delete on public.listings, public.profiles to authenticated;
 grant all on all tables in schema public to service_role;
 
@@ -69,3 +70,15 @@ grant select on public.reviews, public.profiles to anon;
 grant select, insert, update, delete on public.reviews to authenticated;
 create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 create policy "profiles readable anon" on public.profiles for select to anon using (true);
+
+-- Для обновления №19 (администрация и поддержка): жалобы и недостающие колонки профиля
+alter table public.profiles add column company_name text, add column avatar text;
+create table public.reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  listing_id bigint not null references public.listings (id) on delete cascade,
+  reason text not null check (char_length(reason) between 3 and 300)
+);
+alter table public.reports enable row level security;
+create policy "anyone can report" on public.reports for insert to anon, authenticated with check (true);
+grant insert on public.reports to anon, authenticated;

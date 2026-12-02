@@ -115,7 +115,7 @@ const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } e
   ok(/Карта MAIB 4356/.test(await p.textContent('.profile-pay')), 'реквизиты видны на странице продавца');
   await p.evaluate(() => localStorage.setItem('cart', '[1]'));
   await p.reload({ waitUntil: 'networkidle' }); await go(p, '/cart');
-  await p.click('button:has-text("Оформить у продавца")'); await sleep(700);
+  await p.click('button:has-text("Написать продавцу")'); await sleep(700);
   ok(/Карта MAIB 4356/.test(await p.textContent('.cart-contact')), 'при оформлении заказа в корзине показаны реквизиты продавца', (await p.textContent('.cart-contact')).slice(0, 200));
   await c.close();
   [c, p] = await open({ auth: true });

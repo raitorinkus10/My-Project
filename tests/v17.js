@@ -68,7 +68,7 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, ''));
   await p.click('.cart-row:nth-child(1) .qty-b[aria-label="Меньше"]'); await sleep(200);
   ls = await cartLs(p);
   ok(await total() === 16999 * 2 + 19999 + 12999 * 2 && ls[0].q === 2, 'изменение количества в корзине пересчитывает итог и запоминается', [await p.textContent('.sum-total'), ls[0]]);
-  await p.click('button:has-text("Оформить у продавца")'); await sleep(700);
+  await p.click('button:has-text("Написать продавцу")'); await sleep(700);
   const text = await p.$eval('textarea.order-text', (t) => t.value).catch(() => '');
   ok(/\(256 ГБ, синий\) × 2 шт\./.test(text) && /\(512 ГБ, чёрный\) —/.test(text) && /оригинал × 2 шт\./.test(text) && /за штуку/.test(text),
     'в тексте заказа продавцу указаны вариант и количество', text.slice(0, 400));

@@ -43,7 +43,15 @@ function strip(x) { const o = Object.assign({}, x); delete o._art; return o; }
 // Варианты одного товара (обновление базы №17): у телефона — память и цвет, у платья — размеры без своей цены
 L.forEach((x) => { x.variants = x.id === 3 ? [{ n: "128 ГБ, синий" }, { n: "256 ГБ, синий", p: 16999 }, { n: "256 ГБ, чёрный", p: 16999 }, { n: "512 ГБ, чёрный", p: 19999 }] : x.id === 9 ? [{ n: "S" }, { n: "M" }, { n: "L" }] : []; });
 // Что тест отправил в хранилище фото (общее для одной страницы)
-function freshState() { return { log: [], reviews: [
+// Заказы: №501 — новый заказ гостя магазину (shopA), №502 — принятый; №503 — покупка частного лица (fresh) у магазина
+const snap = (id, v, q) => { const it = L.find((x) => x.id === id); const vr = (it.variants || []).find((x) => x.n === v); return { id, t: it.title, v: v || "", q, p: vr && vr.p != null ? vr.p : it.price, c: "MDL", ph: it.photos[0] || null }; };
+const demoOrders = () => [
+  { id: 501, created_at: iso(2), updated_at: null, seller_id: "u-shop-a", buyer_id: null, buyer_name: "Ион Чебан", buyer_phone: "+37369111222", delivery: "delivery", city: "Кишинёв", address: "ул. Штефана чел Маре, 12, кв. 5", comment: "Позвоните после 18:00", items: [snap(3, "256 ГБ, синий", 2), snap(1, "", 1)], status: "new", cancelled_by: null },
+  { id: 502, created_at: iso(30), updated_at: iso(28), seller_id: "u-shop-a", buyer_id: "u-priv", buyer_name: "Иван", buyer_phone: "+37360555444", delivery: "pickup", city: "", address: "", comment: "", items: [snap(5, "", 1)], status: "accepted", cancelled_by: null },
+  { id: 503, created_at: iso(50), updated_at: null, seller_id: "u-shop-a", buyer_id: "u-fresh", buyer_name: "Raitorinkus", buyer_phone: "+37378000111", delivery: "delivery", city: "Бельцы", address: "ул. Мира, 5", comment: "", items: [snap(2, "", 1)], status: "new", cancelled_by: null },
+  { id: 504, created_at: iso(300), updated_at: iso(280), seller_id: "u-shop-a", buyer_id: null, buyer_name: "Ольга", buyer_phone: "+37379123456", delivery: "pickup", city: "", address: "", comment: "", items: [snap(13, "", 1)], status: "done", cancelled_by: null }
+];
+function freshState() { return { log: [], orders: [], buyer: null, reviews: [
   { id: 1, created_at: iso(30), role: "seller", rating: 5, text: "Быстро и вежливо, товар как на фото.", author_id: "u-priv", guest_name: null, target_id: "u-shop-a", author: priv },
 ] }; }
 
@@ -58,11 +66,16 @@ async function install(page, opts = {}) {
   page.__store = st;
   // По умолчанию тесты идут на «новой» базе (обновление №13 применено); keepFlag — признак в браузере задаёт сам тест
   // opts.db — номер обновления базы (по умолчанию 16, самое новое); opts.oldDb — база вообще без обновлений
-  const dbv = opts.oldDb ? 0 : (opts.db || 17);
+  const dbv = opts.oldDb ? 0 : (opts.db || 18);
+  // opts.orders — в базе уже есть заказы (см. demoOrders); opts.buyer — сохранённый адрес покупателя
+  if (opts.orders) st.orders = demoOrders();
+  if (opts.buyer) st.buyer = Object.assign({ user_id: opts.userId || "u-shop-a" }, opts.buyer);
+  const me = () => opts.userId || "u-shop-a";
   if (!opts.oldDb && !opts.keepFlag) await page.addInitScript((v) => { try {
     if (localStorage.getItem('db13') === null) localStorage.setItem('db13', 'true');
     if (v >= 16 && localStorage.getItem('db16') === null) localStorage.setItem('db16', 'true');
     if (v >= 17 && localStorage.getItem('db17') === null) localStorage.setItem('db17', 'true');
+    if (v >= 18 && localStorage.getItem('db18') === null) localStorage.setItem('db18', 'true');
   } catch (e) {} }, dbv);
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   // Загрузка фото в хранилище: запоминаем, что и какого размера отправлено
@@ -89,6 +102,53 @@ async function install(page, opts = {}) {
       const id = Number((req.postDataJSON() || {}).p_id);
       const alive = L.filter((x) => !gone.includes(x.id));
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(alive.some((x) => x.id === id) ? alive.filter((x) => x.id <= id).length : null) });
+    }
+    // Заказы (обновление №18): оформление, список в кабинете, смена статуса, сохранённый адрес покупателя
+    const authed = /^Bearer test$/.test(req.headers()["authorization"] || "");
+    const noFn = (name) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function public." + name + " in the schema cache" }) });
+    const noTable = (name) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST205", message: "Could not find the table 'public." + name + "' in the schema cache" }) });
+    const raise = (message) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "P0001", message }) });
+    if (/\/rpc\/place_order$/.test(url.pathname)) {
+      if (dbv < 18) return noFn("place_order");
+      const b = req.postDataJSON() || {};
+      st.log.push({ place_order: b, auth: authed });
+      if (opts.orderError) return raise(opts.orderError);
+      if (!/^\+373\d{8}$/.test(b.p_phone || "")) return raise("Укажите номер телефона Молдовы: +373 и 8 цифр.");
+      const id = 600 + st.orders.length;
+      st.orders.unshift({ id, created_at: new Date().toISOString(), updated_at: null, seller_id: b.p_seller, buyer_id: authed ? me() : null, buyer_name: b.p_name, buyer_phone: b.p_phone,
+        delivery: b.p_delivery, city: b.p_city, address: b.p_address, comment: b.p_comment, items: (b.p_items || []).map((x) => snap(x.id, x.v, x.q)), status: "new", cancelled_by: null });
+      return json(route, id);
+    }
+    if (/\/rpc\/set_order_status$/.test(url.pathname)) {
+      if (dbv < 18) return noFn("set_order_status");
+      const b = req.postDataJSON() || {};
+      const o = st.orders.find((x) => x.id === Number(b.p_id));
+      st.log.push({ set_order_status: b });
+      if (!o) return raise("Заказ не найден.");
+      o.status = b.p_status; o.updated_at = new Date().toISOString();
+      if (b.p_status === "cancelled") o.cancelled_by = o.seller_id === me() ? "seller" : "buyer";
+      return json(route, b.p_status);
+    }
+    if (table === "orders") {
+      if (dbv < 18) return noTable("orders");
+      const eqv = (k) => { const v = url.searchParams.get(k); return v && v.startsWith("eq.") ? v.slice(3) : null; };
+      let out = authed ? st.orders.filter((o) => o.seller_id === me() || o.buyer_id === me()) : [];
+      if (eqv("seller_id")) out = out.filter((o) => o.seller_id === eqv("seller_id"));
+      if (eqv("buyer_id")) out = out.filter((o) => o.buyer_id === eqv("buyer_id"));
+      if (eqv("status")) out = out.filter((o) => o.status === eqv("status"));
+      const headers = { "content-range": (out.length ? "0-" + (out.length - 1) : "*") + "/" + out.length, "access-control-expose-headers": "content-range" };
+      if (req.method() === "HEAD") return route.fulfill({ status: 200, headers, body: "" });
+      return route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(out) });
+    }
+    if (table === "buyer_info") {
+      if (dbv < 18) return noTable("buyer_info");
+      if (req.method() === "POST") {
+        const b = req.postDataJSON() || {};
+        st.log.push({ buyer_info: b, auth: authed });
+        st.buyer = Object.assign({ full_name: "", phone: "", city: "", address: "" }, st.buyer || {}, b);
+        return route.fulfill({ status: 201, contentType: "application/json", body: "" });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(authed && st.buyer ? st.buyer : null) });
     }
     // Отзывы: читаем и добавляем (в том числе без входа — с именем гостя)
     if (table === "reviews") {
@@ -139,6 +199,7 @@ async function install(page, opts = {}) {
       if ((q.get("account_type") || "") === "eq.business") rows = [shopA, shopB];
       if (q.get("nickname")) rows = rows.filter((r) => "eq." + r.nickname === q.get("nickname"));
       if (q.get("id") && q.get("id").startsWith("eq.")) rows = rows.filter((r) => "eq." + r.id === q.get("id"));
+      if (q.get("id") && q.get("id").startsWith("in.(")) { const ids = q.get("id").slice(4, -1).split(",").map((x) => x.replace(/"/g, "")); rows = rows.filter((r) => ids.includes(r.id)); }
     }
     if (table === "rating_summary" && !empty) {
       rows = [{ target_id: shopA.id, role: "seller", avg: 4.8, count: 92 }, { target_id: shopB.id, role: "seller", avg: 4.7, count: 31 }, { target_id: priv.id, role: "seller", avg: 4.5, count: 4 }];
