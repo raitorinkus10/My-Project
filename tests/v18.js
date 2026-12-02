@@ -118,7 +118,7 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, ''));
   ok(cards.length === 2 && cards[0][0] === '604' && cards[1][0] === '503' && /Продавец\s*ТехноМаркет/.test(cards[0][2]) && /3 шт\./.test(cards[0][2]) && !/Покупатель/.test(cards[0][2]),
     'в «Моих покупках» — новый заказ и прежний, виден продавец', cards.map((x) => x.slice(0, 2)));
   ok(/Карта MAIB 4356/.test(cards[0][2]), 'в текущем заказе покупателю показаны реквизиты продавца');
-  ok(await p.$('[data-order-count]:not([hidden])') === null, 'у покупателя без входящих заказов значка нет');
+  ok(await p.$('[data-order-count]:not([hidden]), [data-acc-count]:not([hidden])') === null, 'у покупателя без входящих заказов значка нет');
   // Отмена нового заказа
   await p.click('.ord-card[data-order="503"] button:has-text("Отменить заказ")'); await sleep(300);
   ok(/Отменить заказ № 503/.test(await p.textContent('.modal')), 'отмена заказа — через подтверждение');
@@ -132,7 +132,7 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, ''));
   // ---- 4. Продавец: входящие заказы ----
   [c, p] = await open({ auth: 'shop', mock: { orders: true } });
   await go(p, '/');
-  const badge = await p.$$eval('[data-order-count]:not([hidden])', (x) => x.map((e) => e.textContent));
+  const badge = await p.$$eval('[data-order-count]:not([hidden]), [data-acc-count]:not([hidden])', (x) => x.map((e) => e.textContent));
   ok(badge.length >= 1 && badge.every((t) => t === '2'), 'у продавца на значке «Кабинет» — число новых заказов', badge);
   await go(p, '/account?tab=orders', 1100);
   ok(/Заказы/.test(await p.textContent('.acc-title h1')) && (await p.textContent('.acc-tab.on')).replace(/\s+/g, '') === 'Заказы2', 'в кабинете появилась вкладка «Заказы» со счётчиком', await p.textContent('.acc-tab.on'));
@@ -145,7 +145,7 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, ''));
   ok(/Самовывоз/.test(cards[1][2]) && await p.$('.ord-card[data-order="502"] .pay-box') === null, 'самовывоз подписан; продавцу свои реквизиты в заказе не показываются');
   // Ведём заказ по шагам
   await p.click('.ord-card[data-order="501"] button:has-text("Принять заказ")'); await sleep(600);
-  ok(await p.$eval('.ord-card[data-order="501"] .ord-st', (e) => e.textContent) === 'Принят' && (await p.$$eval('[data-order-count]:not([hidden])', (x) => x.map((e) => e.textContent))).every((t) => t === '1'),
+  ok(await p.$eval('.ord-card[data-order="501"] .ord-st', (e) => e.textContent) === 'Принят' && (await p.$$eval('[data-order-count]:not([hidden]), [data-acc-count]:not([hidden])', (x) => x.map((e) => e.textContent))).every((t) => t === '1'),
     'заказ принят, счётчик новых уменьшился');
   const acts = await p.$$eval('.ord-card[data-order="501"] .ord-acts .btn', (x) => x.map((e) => e.textContent.trim()));
   ok(acts.join() === 'Отправлен,Выполнен,Отменить', 'у принятого заказа кнопки следующих шагов', acts);
@@ -157,7 +157,7 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, ''));
   await p.click('.ord-filters .seg label:has-text("Завершённые")'); await sleep(300);
   const fin = await p.$$eval('.ord-card', (x) => x.map((e) => [e.dataset.order, e.querySelector('.ord-st').textContent, e.querySelectorAll('.ord-acts .btn').length, /отменил продавец/.test(e.textContent)]));
   ok(fin.length === 3 && fin.find((x) => x[0] === '501')[1] === 'Выполнен' && fin.find((x) => x[0] === '503')[3] && fin.every((x) => x[2] === 0), 'в завершённых: выполненный, отклонённый и старый заказ, кнопок у них нет', fin);
-  ok(await p.$('[data-order-count]:not([hidden])') === null, 'новых заказов не осталось — значок исчез');
+  ok(await p.$('[data-order-count]:not([hidden]), [data-acc-count]:not([hidden])') === null, 'новых заказов не осталось — значок исчез');
   // Мои покупки у продавца пусты
   await p.click('.ord-filters .seg label:has-text("Мои покупки")'); await sleep(300);
   await p.click('.ord-filters .seg label:has-text("Текущие")'); await sleep(300);

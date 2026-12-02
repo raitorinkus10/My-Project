@@ -62,17 +62,16 @@ function png(w, h) {
   await go(p, '/catalog?sort=cheap');
   const prices = await p.$$eval('.grid .card:not(.skeleton) .card-price', (els) => els.map((e) => Number(e.textContent.replace(/[^\d]/g, ''))));
   ok(prices.length > 5 && prices.every((v, i, a) => !i || a[i - 1] <= v), 'каталог: сортировка по цене честная', prices.slice(0, 6));
-  for (const r of ['/promo', '/admin']) {
-    await go(p, r, 500);
-    ok(await p.$('.promo-hero, .admin') === null && /не найден|Страница|404/i.test(await p.textContent('#view')), 'адрес ' + r + ' больше не существует');
-  }
+  // Раздел платного продвижения убран совсем; /admin с версии 19 — кабинет администратора (гостя отправляет на вход, см. v19.js)
+  await go(p, '/promo', 500);
+  ok(await p.$('.promo-hero') === null && /не найден|Страница|404/i.test(await p.textContent('#view')), 'адрес /promo больше не существует');
   await c.close();
 
   // ---- 2. Продавец: в кабинете и на странице товара нет кнопок продвижения ----
   [c, p] = await open({ auth: true });
   await go(p, '/account');
   ok(await p.$$eval('.my-row', (x) => x.length) === 5, 'кабинет: объявления продавца на месте');
-  ok(await p.$('.my-actions .btn-soft, .promo-chip, .acc-nav a[href="#/admin"]') === null, 'кабинет: нет «Продвинуть», статусов заявок и «Управления площадкой»');
+  ok(await p.$('.my-actions .btn-soft, .promo-chip, .acc-nav a[href="#/admin"]:not([hidden])') === null, 'кабинет: нет «Продвинуть» и статусов заявок; ссылки для администрации у обычного продавца нет');
   ok(await p.$$eval('.my-row:first-child .my-actions .btn', (x) => x.length) === 2, 'кабинет: у объявления две кнопки — «Изменить» и «Удалить»');
   await go(p, '/item/1');
   ok(await p.$$eval('.owner-actions .btn', (x) => x.length) === 2, 'страница своего товара: только «Изменить» и «Удалить»');
@@ -151,7 +150,7 @@ function png(w, h) {
   // ---- 10. Запросы к базе не упоминают продвижение ----
   [c, p] = await open({ auth: true });
   const bad = [];
-  p.on('request', (r) => { if (/supabase\.co\/rest/.test(r.url()) && /promo|is_admin|admins/.test(r.url())) bad.push(r.url().split('/rest/v1/')[1].slice(0, 80)); });
+  p.on('request', (r) => { if (/supabase\.co\/rest/.test(r.url()) && /promo/.test(r.url())) bad.push(r.url().split('/rest/v1/')[1].slice(0, 80)); });
   for (const r of ['/', '/catalog', '/item/1', '/account', '/u/techmarket']) await go(p, r, 400);
   ok(bad.length === 0, 'сайт не обращается к таблицам и функциям продвижения', bad.slice(0, 3));
   await c.close();

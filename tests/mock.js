@@ -51,7 +51,29 @@ const demoOrders = () => [
   { id: 503, created_at: iso(50), updated_at: null, seller_id: "u-shop-a", buyer_id: "u-fresh", buyer_name: "Raitorinkus", buyer_phone: "+37378000111", delivery: "delivery", city: "Бельцы", address: "ул. Мира, 5", comment: "", items: [snap(2, "", 1)], status: "new", cancelled_by: null },
   { id: 504, created_at: iso(300), updated_at: iso(280), seller_id: "u-shop-a", buyer_id: null, buyer_name: "Ольга", buyer_phone: "+37379123456", delivery: "pickup", city: "", address: "", comment: "", items: [snap(13, "", 1)], status: "done", cancelled_by: null }
 ];
-function freshState() { return { log: [], orders: [], buyer: null, reviews: [
+// Администрация и поддержка (обновление №19): жалобы и переписки для кабинета администратора
+const T_USER = "11111111-1111-4111-8111-111111111111", T_GUEST = "22222222-2222-4222-8222-222222222222", T_CLOSED = "33333333-3333-4333-8333-333333333333";
+const demoReports = () => [
+  { id: 33, created_at: iso(1), reason: "Мошенничество: просит предоплату на карту", closed_at: null, listing_id: 4 },
+  { id: 32, created_at: iso(5), reason: "Спам или реклама", closed_at: null, listing_id: 4 },
+  { id: 31, created_at: iso(20), reason: "Товар уже продан", closed_at: null, listing_id: 13 },
+  { id: 30, created_at: iso(200), reason: "Неверная категория", closed_at: iso(190), listing_id: 7 }
+];
+const demoThreads = () => [
+  { id: T_GUEST, updated_at: iso(1), status: "open", unread_admin: 2, unread_user: 0, user_id: null, guest_name: "Ольга", messages: [
+    { id: 11, at: iso(2), admin: false, body: "Здравствуйте! Оплатила заказ, а продавец не отвечает уже два дня." },
+    { id: 12, at: iso(1), admin: false, body: "Заказ № 504, телефон продавца не берут." }] },
+  { id: T_USER, updated_at: iso(6), status: "open", unread_admin: 0, unread_user: 1, user_id: "u-priv", guest_name: "", messages: [
+    { id: 7, at: iso(8), admin: false, body: "Как поменять ник?" },
+    { id: 8, at: iso(6), admin: true, body: "Кабинет → Профиль → поле «Ник». Сохраните — ссылка на страницу поменяется." }] },
+  { id: T_CLOSED, updated_at: iso(300), status: "closed", unread_admin: 0, unread_user: 0, user_id: null, guest_name: "", messages: [
+    { id: 3, at: iso(301), admin: false, body: "Спасибо, всё решилось." }] }
+];
+const demoLog = () => [
+  { id: 2, created_at: iso(3), action: "delete_listing", target: "объявление 77 «Продам аккаунт в игре, срочно, дёшево», продавец 0b1c", note: "Запрещённый товар, три жалобы", admin: "raitorinkus" },
+  { id: 1, created_at: iso(50), action: "grant_admin", target: "аккаунт 5f2e", note: "", admin: null }
+];
+function freshState() { return { log: [], orders: [], buyer: null, reports: [], threads: [], adminLog: [], admins: [], removed: [], goneUsers: [], reviews: [
   { id: 1, created_at: iso(30), role: "seller", rating: 5, text: "Быстро и вежливо, товар как на фото.", author_id: "u-priv", guest_name: null, target_id: "u-shop-a", author: priv },
 ] }; }
 
@@ -66,7 +88,13 @@ async function install(page, opts = {}) {
   page.__store = st;
   // По умолчанию тесты идут на «новой» базе (обновление №13 применено); keepFlag — признак в браузере задаёт сам тест
   // opts.db — номер обновления базы (по умолчанию 16, самое новое); opts.oldDb — база вообще без обновлений
-  const dbv = opts.oldDb ? 0 : (opts.db || 18);
+  const dbv = opts.oldDb ? 0 : (opts.db || 19);
+  // opts.admin — вошедший пользователь администратор, в базе есть жалобы и обращения в поддержку;
+  // opts.threads — переписки с поддержкой без прав администратора; opts.supportError — база отклоняет сообщение
+  if (opts.admin) { st.reports = demoReports(); st.admins = [opts.userId || "u-shop-a"]; }
+  if (opts.admin || opts.threads) st.threads = demoThreads();
+  if (opts.adminLog) st.adminLog = demoLog();
+  if (opts.removed) st.removed = opts.removed.slice();
   // opts.orders — в базе уже есть заказы (см. demoOrders); opts.buyer — сохранённый адрес покупателя
   if (opts.orders) st.orders = demoOrders();
   if (opts.buyer) st.buyer = Object.assign({ user_id: opts.userId || "u-shop-a" }, opts.buyer);
@@ -76,10 +104,11 @@ async function install(page, opts = {}) {
     if (v >= 16 && localStorage.getItem('db16') === null) localStorage.setItem('db16', 'true');
     if (v >= 17 && localStorage.getItem('db17') === null) localStorage.setItem('db17', 'true');
     if (v >= 18 && localStorage.getItem('db18') === null) localStorage.setItem('db18', 'true');
+    if (v >= 19 && localStorage.getItem('db19') === null) localStorage.setItem('db19', 'true');
   } catch (e) {} }, dbv);
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   // Загрузка фото в хранилище: запоминаем, что и какого размера отправлено
-  await page.route(/supabase\.co\/storage\/v1\/object\/photos\//, (route) => {
+  await page.route(/supabase\.co\/storage\/v1\/object\/photos(\/|\?|$)/, (route) => {
     const r = route.request();
     // Хранилище со строгими правилами имён: файлы нового формата не принимает
     if (r.method() === "POST" && opts.strictNames && /-r2t?\./.test(r.url())) return json(route, { message: "new row violates row-level security policy" }, 403);
@@ -97,7 +126,7 @@ async function install(page, opts = {}) {
       return route.fulfill({ status: 200, contentType: "application/json", body: String(dbv) });
     }
     // Номер объявления без пропусков: opts.removed — номера «удалённых» объявлений
-    const gone = opts.removed || [];
+    const gone = st.removed;
     if (/\/rpc\/listing_no$/.test(url.pathname)) {
       const id = Number((req.postDataJSON() || {}).p_id);
       const alive = L.filter((x) => !gone.includes(x.id));
@@ -150,6 +179,115 @@ async function install(page, opts = {}) {
       }
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(authed && st.buyer ? st.buyer : null) });
     }
+    // Администрация и поддержка (обновление №19)
+    const fn = (url.pathname.match(/\/rpc\/((?:admin|support)_[a-z_]+|is_admin)$/) || [])[1];
+    if (fn) {
+      if (dbv < 19) return noFn(fn);
+      const b = req.postDataJSON() || {};
+      const admin = authed && st.admins.includes(me());
+      const people = [shopA, shopB, priv, fresh].filter((r) => !st.goneUsers.includes(r.id));
+      const byId = (id) => people.find((r) => r.id === id) || null;
+      const live = L.filter((x) => !st.removed.includes(x.id) && !st.goneUsers.includes(x.user_id));
+      const openReports = () => st.reports.filter((r) => !r.closed_at && live.some((x) => x.id === r.listing_id));
+      if (fn === "is_admin") return json(route, admin);
+      // --- посетитель ---
+      const mine = () => (authed ? st.threads.find((t) => t.user_id === me()) : st.threads.find((t) => t.id === b.p_thread && !t.user_id)) || null;
+      if (fn === "support_unread") { const t = mine(); return json(route, t ? t.unread_user : 0); }
+      if (fn === "support_read") {
+        const t = mine();
+        if (!t) return json(route, { thread: null, messages: [] });
+        t.unread_user = 0;
+        return json(route, { thread: t.id, status: t.status, messages: t.messages });
+      }
+      if (fn === "support_send") {
+        st.log.push({ support_send: b, auth: authed });
+        if (opts.supportError) return raise(opts.supportError);
+        let t = mine();
+        if (!t) {
+          t = { id: authed ? "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", updated_at: new Date().toISOString(), status: "open",
+            unread_admin: 0, unread_user: 0, user_id: authed ? me() : null, guest_name: authed ? "" : (b.p_name || ""), messages: [] };
+          st.threads.unshift(t);
+        }
+        t.messages.push({ id: 900 + st.log.length, at: new Date().toISOString(), admin: false, body: String(b.p_body || "").trim() });
+        t.status = "open"; t.unread_admin += 1; t.updated_at = new Date().toISOString();
+        return json(route, t.id);
+      }
+      // --- администрация ---
+      st.log.push({ [fn]: b });
+      if (!admin) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Это действие доступно только администрации сайта." }) });
+      const note = (action, target) => st.adminLog.unshift({ id: 1 + st.adminLog.length, created_at: new Date().toISOString(), action, target, note: b.p_reason || "", admin: (byId(me()) || {}).nickname || null });
+      if (fn === "admin_stats") return json(route, { users: people.length, listings: live.length, reviews: st.reviews.length, orders: st.orders.length,
+        reports: openReports().length, support: st.threads.filter((t) => t.status === "open" && t.unread_admin > 0).length });
+      if (fn === "admin_reports") {
+        const open = b.p_open !== false;
+        return json(route, st.reports.filter((r) => !r.closed_at === open && live.some((x) => x.id === r.listing_id)).map((r) => {
+          const l = live.find((x) => x.id === r.listing_id);
+          return Object.assign({}, r, { title: l.title, photo: l.photos[0] || null, user_id: l.user_id, nickname: l.seller.nickname,
+            open_count: st.reports.filter((x) => x.listing_id === r.listing_id && !x.closed_at).length });
+        }));
+      }
+      if (fn === "admin_close_report") { const r = st.reports.find((x) => x.id === Number(b.p_id)); if (r) r.closed_at = new Date().toISOString(); return json(route, r ? 1 : 0); }
+      if (fn === "admin_delete_listing") {
+        const l = live.find((x) => x.id === Number(b.p_id));
+        if (!l) return raise("Объявление не найдено.");
+        st.removed.push(l.id);
+        note("delete_listing", "объявление " + l.id + " «" + l.title + "», продавец " + l.user_id);
+        return json(route, l.photos);
+      }
+      if (fn === "admin_delete_review") {
+        const i = st.reviews.findIndex((r) => r.id === Number(b.p_id));
+        if (i < 0) return raise("Отзыв не найден.");
+        const r = st.reviews.splice(i, 1)[0];
+        note("delete_review", "отзыв " + r.id + " о " + r.target_id + " (" + r.rating + "★): " + (r.text || ""));
+        return json(route, null);
+      }
+      if (fn === "admin_delete_user") {
+        if (b.p_user === me()) return raise("Свой аккаунт удаляют в кабинете, вкладка «Вход и безопасность».");
+        if (st.admins.includes(b.p_user)) return raise("Сначала снимите с этого человека права администратора.");
+        const u = byId(b.p_user);
+        if (!u) return raise("Пользователь не найден.");
+        const files = live.filter((x) => x.user_id === u.id).reduce((a, x) => a.concat(x.photos), []);
+        st.goneUsers.push(u.id);
+        note("delete_user", "аккаунт " + u.id + " @" + u.nickname);
+        return json(route, files);
+      }
+      if (fn === "admin_users") {
+        const s = String(b.p_q || "").trim().toLowerCase();
+        return json(route, people.filter((u) => !s || [u.nickname, u.display_name, u.company_name || ""].some((x) => x.toLowerCase().includes(s))).map((u) => ({
+          id: u.id, nickname: u.nickname, display_name: u.display_name, company_name: u.company_name, account_type: u.account_type, avatar: u.avatar, created_at: u.created_at,
+          listings: live.filter((x) => x.user_id === u.id).length, reports: openReports().filter((r) => live.find((x) => x.id === r.listing_id).user_id === u.id).length,
+          is_admin: st.admins.includes(u.id) })));
+      }
+      if (fn === "admin_reviews") {
+        const s = String(b.p_q || "").trim().toLowerCase();
+        return json(route, st.reviews.map((r) => { const a = byId(r.author_id), t = byId(r.target_id); return { id: r.id, created_at: r.created_at, role: r.role, rating: r.rating, text: r.text, guest_name: r.guest_name,
+          author: a ? a.nickname : null, target: t ? t.nickname : null, target_name: t ? (t.company_name || t.display_name) : null }; })
+          .filter((r) => !s || [r.text, r.guest_name, r.author, r.target].some((x) => String(x || "").toLowerCase().includes(s))));
+      }
+      if (fn === "admin_set_admin") {
+        if (!b.p_on && b.p_user === me()) return raise("Снять права с самого себя нельзя. Попросите другого администратора.");
+        st.admins = st.admins.filter((x) => x !== b.p_user);
+        if (b.p_on) st.admins.push(b.p_user);
+        note(b.p_on ? "grant_admin" : "revoke_admin", "аккаунт " + b.p_user);
+        return json(route, !!b.p_on);
+      }
+      if (fn === "admin_log_list") return json(route, st.adminLog);
+      if (fn === "support_admin_threads") {
+        const open = b.p_open !== false;
+        return json(route, st.threads.filter((t) => (t.status === "open") === open).map((t) => { const u = byId(t.user_id); return { id: t.id, updated_at: t.updated_at, status: t.status, unread_admin: t.unread_admin,
+          user_id: t.user_id, nickname: u ? u.nickname : null, name: u ? u.display_name : (t.guest_name || null), last: (t.messages[t.messages.length - 1] || {}).body || null }; }));
+      }
+      const th = st.threads.find((t) => t.id === b.p_thread);
+      if (fn === "support_admin_read") { if (th) th.unread_admin = 0; return json(route, th ? th.messages : []); }
+      if (fn === "support_admin_reply") {
+        if (!th) return raise("Переписка не найдена.");
+        th.messages.push({ id: 900 + st.log.length, at: new Date().toISOString(), admin: true, body: String(b.p_body || "").trim() });
+        th.unread_user += 1; th.unread_admin = 0; th.updated_at = new Date().toISOString();
+        return json(route, th.messages[th.messages.length - 1].id);
+      }
+      if (fn === "support_admin_close") { if (th) { th.status = b.p_open ? "open" : "closed"; th.unread_admin = 0; } return json(route, b.p_open ? "open" : "closed"); }
+      return noFn(fn);
+    }
     // Отзывы: читаем и добавляем (в том числе без входа — с именем гостя)
     if (table === "reviews") {
       if (req.method() === "POST") {
@@ -168,7 +306,7 @@ async function install(page, opts = {}) {
     const single = (req.headers()["accept"] || "").includes("vnd.pgrst.object");
     let rows = [];
     if (table === "listings" && !empty) {
-      rows = L.filter((x) => !(opts.removed || []).includes(x.id)).map(strip);
+      rows = L.filter((x) => !st.removed.includes(x.id) && !st.goneUsers.includes(x.user_id)).map(strip);
       if (dbv < 17) rows.forEach((r) => { delete r.variants; });
       // Фото нового формата (два размера) у товара №1
       if (opts.r2) rows = rows.map((r) => (r.id === 1 ? Object.assign({}, r, { photos: ["demo/1-r2.webp"] }) : r));
@@ -195,8 +333,8 @@ async function install(page, opts = {}) {
       return route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(rows) });
     }
     if (table === "profiles" && !empty) {
-      rows = [shopA, shopB, priv, fresh];
-      if ((q.get("account_type") || "") === "eq.business") rows = [shopA, shopB];
+      rows = [shopA, shopB, priv, fresh].filter((r) => !st.goneUsers.includes(r.id));
+      if ((q.get("account_type") || "") === "eq.business") rows = rows.filter((r) => r.account_type === "business");
       if (q.get("nickname")) rows = rows.filter((r) => "eq." + r.nickname === q.get("nickname"));
       if (q.get("id") && q.get("id").startsWith("eq.")) rows = rows.filter((r) => "eq." + r.id === q.get("id"));
       if (q.get("id") && q.get("id").startsWith("in.(")) { const ids = q.get("id").slice(4, -1).split(",").map((x) => x.replace(/"/g, "")); rows = rows.filter((r) => ids.includes(r.id)); }
@@ -216,4 +354,4 @@ const fakeSession = {
   user: { id: shopA.id, aud: "authenticated", email: "shop@example.com", app_metadata: { provider: "email" }, user_metadata: { name: "Андрей" } }
 };
 const freshSession = Object.assign({}, fakeSession, { user: { id: fresh.id, aud: "authenticated", email: "new@example.com", app_metadata: { provider: "email" }, user_metadata: { name: "Raitorinkus" } } });
-module.exports = { install, fakeSession, freshSession };
+module.exports = { install, fakeSession, freshSession, T_USER, T_GUEST, T_CLOSED };

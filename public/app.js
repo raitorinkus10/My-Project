@@ -152,6 +152,9 @@
   // Обновление базы №18 (supabase/update-18-orders.sql): заказы с адресом, раздел «Заказы» в кабинете,
   // сохранённый адрес покупателя. Без него корзина только составляет сообщение продавцу.
   const DB18 = store.get("db18", false) === true;
+  // Обновление базы №19 (supabase/update-19-admin-support.sql): кабинет администратора и чат с поддержкой.
+  // Без него ссылки на поддержку и раздел администрации скрыты.
+  const DB19 = store.get("db19", false) === true;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
   // Серверная часть сайта (Cloudflare Workers, папка worker/). Есть не на каждом адресе: на GitHub Pages её нет.
   // Сайт сам проверяет это при открытии и запоминает ответ; всё, что зависит от сервера, без него работает по-старому.
@@ -185,11 +188,61 @@
     myProfile = data || null;
     paintAuth();
     loadNewOrders();
+    adminReady = loadAdmin().catch(() => {});
+    loadSupportUnread();
     return myProfile;
   }
-  // Сколько новых заказов ждёт продавца: число на значке «Кабинет» и на вкладке «Заказы»
+  // Сколько новых заказов ждёт продавца: число на вкладке «Заказы». На значке «Кабинет» в шапке — всё,
+  // что ждёт человека: новые заказы, ответы поддержки, а у администратора ещё жалобы и обращения.
   let newOrders = 0;
-  function paintOrderBadges() { paintBadge("[data-order-count]", newOrders); }
+  let isAdmin = false, adminTodo = 0, supportUnread = 0;
+  let adminReady = Promise.resolve();
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function paintOrderBadges() {
+    paintBadge("[data-order-count]", newOrders);
+    paintBadge("[data-support-count]", supportUnread);
+    paintBadge("[data-admin-count]", isAdmin ? adminTodo : 0);
+    paintBadge("[data-acc-count]", user() ? newOrders + supportUnread + (isAdmin ? adminTodo : 0) : 0);
+  }
+  // У гостя переписка с поддержкой привязана к браузеру: её код лежит здесь и служит ключом
+  function supportKey() {
+    if (user()) return null;
+    const t = store.get("supportThread", "");
+    return UUID.test(t) ? t : null;
+  }
+  async function loadAdminTodo() {
+    const { data, error } = await db.rpc("admin_stats");
+    if (error || !data) return null;
+    adminTodo = (Number(data.reports) || 0) + (Number(data.support) || 0);
+    paintOrderBadges();
+    return data;
+  }
+  async function loadAdmin() {
+    if (!DB19 || !user()) { isAdmin = false; adminTodo = 0; paintOrderBadges(); return; }
+    const me = user().id;
+    const { data, error } = await db.rpc("is_admin");
+    if (!user() || user().id !== me) return;
+    isAdmin = !error && data === true;
+    adminTodo = 0;
+    paintOrderBadges();
+    if (isAdmin) await loadAdminTodo();
+  }
+  async function loadSupportUnread() {
+    if (!DB19) return;
+    const key = supportKey();
+    if (!user() && !key) { if (supportUnread) { supportUnread = 0; paintOrderBadges(); } return; }
+    const { data, error } = await db.rpc("support_unread", { p_thread: key });
+    if (error) return;
+    const was = supportUnread;
+    supportUnread = Number(data) || 0;
+    paintOrderBadges();
+    // Уведомление — один раз на каждый новый ответ, а не при каждом открытии сайта
+    let told = 0;
+    try { told = Number(sessionStorage.getItem("supportTold")) || 0; } catch (e) {}
+    if (supportUnread > was && supportUnread > told && !/^#\/support(\?|$)/.test(location.hash))
+      toast("Поддержка ответила вам", "success", { href: "#/support", label: "Открыть" });
+    try { sessionStorage.setItem("supportTold", String(supportUnread)); } catch (e) {}
+  }
   async function loadNewOrders() {
     if (!DB18 || !user()) { newOrders = 0; paintOrderBadges(); return; }
     const { count, error } = await db.from("orders").select("id", { count: "exact", head: true }).eq("seller_id", user().id).eq("status", "new");
@@ -246,7 +299,10 @@
     $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
     const hu = $("#hdUser .hd-ava");
     if (hu) hu.replaceChildren(u && myProfile ? avatarNode(myProfile) : icon("user"));
-    if (!u && newOrders) { newOrders = 0; paintOrderBadges(); }
+    if (!u && (newOrders || isAdmin || adminTodo || supportUnread)) {
+      newOrders = 0; isAdmin = false; adminTodo = 0; supportUnread = 0; adminReady = Promise.resolve();
+      paintOrderBadges();
+    }
   }
   async function logout() {
     try { await db.auth.signOut(); } catch (e) {}
@@ -356,12 +412,14 @@
   }
 
   /* ---------- Уведомления ---------- */
-  function toast(msg, type) {
-    const el = h("div", { class: "toast " + (type || "") },
-      icon(type === "error" ? "alert" : "check"), h("span", null, msg));
+  // act — необязательная ссылка в уведомлении: { href, label }
+  function toast(msg, type, act) {
+    const el = h("div", { class: "toast " + (type || "") + (act ? " has-act" : "") },
+      icon(type === "error" ? "alert" : "check"), h("span", null, msg),
+      act ? h("a", { class: "toast-act", href: act.href }, act.label) : null);
     $("#toasts").append(el);
     requestAnimationFrame(() => el.classList.add("show"));
-    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, 2800);
+    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, act ? 8000 : 2800);
   }
 
   /* ---------- Плавное появление при прокрутке (Motion, vendor/motion-mini.js) ----------
@@ -1352,6 +1410,7 @@
       infoSpecs.replaceChildren(specList(open ? specs : short, open ? "" : "specs-short"));
       moreSpecs.replaceChildren(open ? "Свернуть" : "Все характеристики", icon(open ? "up" : "down"));
     });
+    const adminBox = h("div", { class: "adm-inline", hidden: true });
     const layout = h("div", { class: "item-layout" },
       h("div", { class: "item-gallery" }, gallery(photos, c)),
       h("div", { class: "item-info" },
@@ -1361,7 +1420,14 @@
           h("p", null, h("b", null, "Платите только продавцу. "), "Переводите деньги по реквизитам из его профиля или платите при встрече. " + C.SITE_NAME +
             " не занимается доставкой и не принимает оплату: ссылки «получить деньги» или «оформить доставку» присылают мошенники."))),
       h("aside", { class: "item-buy" }, ownerBar, buyPanel,
-        h("button", { type: "button", class: "link report-link", onclick: () => openReport(it.id) }, icon("flag"), "Пожаловаться на объявление")));
+        h("button", { type: "button", class: "link report-link", onclick: () => openReport(it.id) }, icon("flag"), "Пожаловаться на объявление"),
+        adminBox));
+    if (DB19 && !mine) adminReady.then(() => {
+      if (!alive() || !isAdmin) return;
+      adminBox.append(h("button", { type: "button", class: "link report-link danger-text",
+        onclick: () => adminDeleteListing({ id: it.id, title: it.title }, () => { location.hash = "#/catalog"; }) }, icon("shield"), "Удалить объявление (администрация)"));
+      adminBox.hidden = false;
+    });
 
     // Панель покупки внизу экрана на телефоне
     const buyBar = mine ? null : h("div", { class: "buy-bar" },
@@ -2161,19 +2227,23 @@
           "Ваши объявления: текст, фото, цену, город и контакт для покупателей.",
           "Отзывы и оценки, количество просмотров объявлений и жалобы посетителей.",
           "Заказы: имя, телефон, адрес и комментарий, которые вы указали при оформлении, и список товаров.",
-          "Адрес и телефон для доставки, если вы сохранили их в личном кабинете."
-        ]),
+          "Адрес и телефон для доставки, если вы сохранили их в личном кабинете.",
+          DB19 ? "Сообщения в чат поддержки и имя, которым вы представились." : null
+        ].filter(Boolean)),
         block("eye", "Кто видит данные", [
           "Объявления, их фото, публичный профиль и отзывы видны всем посетителям сайта.",
           "Контакт в объявлении видят все или только вошедшие пользователи — как выберет продавец.",
           "Почту и телефон, через которые вы вошли, другие посетители не видят.",
           "Заказ видят только вы и продавец, которому он отправлен. Сохранённый адрес доставки видите только вы.",
+          DB19 ? "Переписку с поддержкой читаете вы и администрация сайта." : null,
+          DB19 ? "Администрация может удалить объявление, отзыв или аккаунт, нарушающие правила; каждое такое действие записывается в журнал." : null,
           "Данные хранятся в сервисе Supabase. Мы не продаём и не передаём их третьим лицам."
-        ]),
+        ].filter(Boolean)),
         block("shield", "В вашем браузере", [
           "Сайт сохраняет в браузере сессию входа, избранное, тему оформления и черновик объявления.",
+          DB19 ? "Если вы писали в поддержку без входа, в браузере хранится код вашей переписки: по нему она открывается снова." : null,
           "Эти данные не отправляются на сервер, кроме сессии входа."
-        ]),
+        ].filter(Boolean)),
         block("trash", "Как удалить свои данные", [
           "Объявление можно удалить в личном кабинете кнопкой «Удалить».",
           "Аккаунт со всеми объявлениями, фото и отзывами удаляется в личном кабинете: «Вход и безопасность» → «Удаление аккаунта».",
@@ -2525,7 +2595,9 @@
           const { error } = await db.from("reviews").delete().eq("id", r.id);
           if (error) { toast("Не удалось удалить: " + error.message, "error"); return; }
           toast("Отзыв удалён"); onChanged();
-        } }, icon("trash"), "Удалить")) : null);
+        } }, icon("trash"), "Удалить"))
+        : isAdmin ? h("div", { class: "review-actions" },
+          h("button", { type: "button", class: "link danger-text", onclick: () => adminDeleteReview(r.id, onChanged) }, icon("shield"), "Удалить (администрация)")) : null);
   }
 
   /* ----- Публичная страница продавца ----- */
@@ -2572,7 +2644,8 @@
       const [rr, ratings] = await Promise.all([
         db.from("reviews").select(REVIEW_SELECT)
           .eq("target_id", p.id).order("created_at", { ascending: false }).limit(200),
-        loadRatings(p.id)
+        loadRatings(p.id),
+        adminReady
       ]);
       if (!alive()) return;
       allReviews = rr.data || [];
@@ -2610,6 +2683,10 @@
       h("div", { class: "ptabs" }, goodsTab, revTab),
       goodsPanel, revPanel);
     reveal(view);
+    if (DB19 && !isMe) adminReady.then(() => {
+      const box = alive() && isAdmin ? view.querySelector(".profile-actions") : null;
+      if (box) box.append(h("a", { class: "btn btn-ghost", href: "#/admin?tab=users&q=" + encodeURIComponent(p.nickname) }, icon("shield"), "Управление"));
+    });
 
     const [listRes] = await Promise.all([
       db.from("listings").select(LIST_SELECT).eq("user_id", p.id).order("created_at", { ascending: false }).limit(60),
@@ -2664,6 +2741,8 @@
 
     const statCount = h("dd", null, "…"), statViews = h("dd", null, "…"), statRating = h("dd", null, "…");
     const TAB_ICO = { listings: "list", orders: "bag", profile: "user", security: "shield" };
+    const adminLink = h("a", { class: "acc-tab", href: "#/admin", hidden: !isAdmin }, icon("crown"), "Администрация",
+      h("span", { class: "badge", "data-admin-count": true, hidden: true }));
     const aside = h("aside", { class: "acc-aside" },
       h("div", { class: "acc-card" },
         avatarWrap,
@@ -2680,7 +2759,10 @@
           "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab) rerender(k); } }, icon(TAB_ICO[k]), label,
           k === "orders" ? h("span", { class: "badge", "data-order-count": true, hidden: true }) : null)),
         h("a", { class: "acc-tab", href: "#/u/" + p.nickname }, icon("eye"), "Моя страница"),
+        DB19 ? h("a", { class: "acc-tab", href: "#/support" }, icon("chat"), "Поддержка", h("span", { class: "badge", "data-support-count": true, hidden: true })) : null,
+        adminLink,
         h("button", { type: "button", class: "acc-tab out", onclick: logout }, icon("logout"), "Выйти")));
+    adminReady.then(() => { adminLink.hidden = !isAdmin; paintOrderBadges(); });
     const content = h("div", { class: "acc-content" });
     const titles = { listings: "Мои объявления", orders: "Заказы", profile: "Профиль", security: "Вход и безопасность" };
     content.append(h("div", { class: "acc-title" }, h("h1", null, titles[tab]),
@@ -3342,6 +3424,437 @@
     reveal(view);
   }
 
+  /* ----- Поддержка и администрация (обновление базы №19) ----- */
+  function msgTime(iso) {
+    const d = new Date(iso), now = new Date();
+    const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return d.toDateString() === now.toDateString() ? hm : d.getDate() + " " + MONTHS_GEN[d.getMonth()] + ", " + hm;
+  }
+  // Лента сообщений. adminSide: справа сообщения администратора (его кабинет) или посетителя (страница поддержки)
+  function chatLog(box, messages, adminSide, emptyText, otherName) {
+    if (!messages.length) { box.replaceChildren(h("p", { class: "chat-empty" }, emptyText)); return; }
+    box.replaceChildren(...messages.map((x) => {
+      const mine = !!x.admin === adminSide;
+      return h("div", { class: "msg" + (mine ? " mine" : ""), "data-msg": x.id },
+        mine ? null : h("b", null, x.admin ? "Поддержка" : otherName || "Посетитель"),
+        h("p", null, x.body), h("small", null, msgTime(x.at)));
+    }));
+  }
+  // Повторять, пока страница открыта и вкладка на виду
+  function pollWhile(alive, fn, ms) {
+    const tick = () => setTimeout(async () => {
+      if (!alive()) return;
+      if (!document.hidden) { try { await fn(); } catch (e) {} }
+      if (alive()) tick();
+    }, ms);
+    tick();
+  }
+  function chatForm(placeholder, onSend) {
+    const text = h("textarea", { rows: 2, maxlength: 2000, placeholder, "aria-label": "Сообщение" });
+    const btn = h("button", { type: "submit", class: "btn btn-primary" }, icon("send"), "Отправить");
+    const form = h("form", { class: "chat-form" }, h("div", { class: "chat-send" }, text, btn));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = text.value.trim();
+      if (!body) { text.focus(); return; }
+      btn.disabled = true;
+      try { await onSend(body); text.value = ""; } catch (err) { toast(err.message || String(err), "error"); }
+      btn.disabled = false;
+    });
+    text.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); btn.click(); } });
+    return form;
+  }
+
+  async function pageSupport(alive) {
+    document.title = "Поддержка — " + C.SITE_NAME;
+    const head = [
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Поддержка")),
+      h("div", { class: "page-head" }, h("h1", null, "Поддержка"))];
+    if (!DB19) {
+      view.append(...head, stateBox("💬", "Чат с поддержкой скоро заработает",
+        C.ADMIN_CONTACT ? "А пока напишите администратору: " + C.ADMIN_CONTACT : "А пока о нарушении можно сообщить кнопкой «Пожаловаться» на странице объявления.",
+        h("a", { class: "btn btn-primary", href: "#/rules" }, "Правила и безопасность")));
+      reveal(view);
+      return;
+    }
+    const guest = !user();
+    let key = supportKey();
+    let lastId = 0, count = -1;
+    const log = h("div", { class: "chat-log", "aria-live": "polite" }, h("div", { class: "state" }, h("div", { class: "spinner" })));
+    const nameIn = h("input", { maxlength: 40, autocomplete: "name", placeholder: "Например, Ирина", "aria-label": "Как к вам обращаться",
+      value: guest ? String((store.get("buyer", null) || {}).name || "").slice(0, 40) : "" });
+    const nameField = guest ? field("Как к вам обращаться", nameIn, "Необязательно") : null;
+    const paint = (r) => {
+      const msgs = (r && r.messages) || [];
+      const newest = msgs.length ? msgs[msgs.length - 1].id : 0;
+      if (msgs.length === count && newest === lastId) return;
+      const grew = count >= 0 && newest !== lastId;
+      count = msgs.length; lastId = newest;
+      chatLog(log, msgs, false, "Опишите вопрос или проблему — ответим в этом же окне.");
+      if (nameField) nameField.hidden = msgs.length > 0;
+      if (grew && log.lastElementChild) log.lastElementChild.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+    };
+    const load = async () => {
+      const { data, error } = await db.rpc("support_read", { p_thread: key });
+      if (!alive()) return;
+      if (error) { if (count < 0) log.replaceChildren(errorState(error.message, () => router())); return; }
+      paint(data);
+      if (supportUnread) { supportUnread = 0; paintOrderBadges(); }
+    };
+    const form = chatForm("Напишите, что случилось", async (body) => {
+      const { data, error } = await db.rpc("support_send", { p_body: body, p_thread: key, p_name: guest ? nameIn.value.trim().slice(0, 40) : "" });
+      if (error) throw new Error(error.message);
+      if (guest && UUID.test(String(data))) { key = String(data); store.set("supportThread", key); }
+      store.set("supportUsed", true);
+      if (alive()) await load();
+    });
+    if (nameField) form.prepend(nameField);
+    view.append(...head,
+      h("div", { class: "chat-wrap" },
+        h("section", { class: "panel chat reveal" },
+          h("p", { class: "muted small note" }, icon("clock"), "Отвечаем здесь же, обычно в течение дня. Пароли и коды из SMS поддержка не спрашивает — не присылайте их."),
+          log, form),
+        guest ? h("p", { class: "muted small note chat-hint" }, icon("info"),
+          h("span", null, "Переписка сохранится в этом браузере. Чтобы читать её с любого устройства, ", h("a", { href: "#/login?next=support" }, "войдите в аккаунт"), ".")) : null));
+    reveal(view);
+    await load();
+    if (alive()) pollWhile(alive, load, 8000);
+  }
+
+  const ADMIN_ACTION = { delete_listing: "Удалено объявление", delete_review: "Удалён отзыв", delete_user: "Удалён аккаунт",
+    grant_admin: "Назначен администратор", revoke_admin: "Сняты права администратора" };
+  async function adminRpc(fn, args) {
+    const { data, error } = await db.rpc(fn, args || {});
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  // Фото удалённых объявлений и аккаунтов убираем из хранилища (вместе с уменьшенными копиями)
+  function dropFiles(paths) {
+    const all = withThumbs((paths || []).filter((x) => x && !/^https:/.test(x)));
+    for (let i = 0; i < all.length; i += 100) db.storage.from("photos").remove(all.slice(i, i + 100)).then(() => {}, () => {});
+  }
+  // Окно подтверждения для действий администрации. Причина записывается в журнал.
+  function adminConfirm(o) {
+    const reason = o.reason === false ? null : h("textarea", { rows: 3, maxlength: 300, placeholder: "Например: мошенничество, две жалобы", "aria-label": "Причина", value: o.reasonValue || "" });
+    const btn = h("button", { type: "submit", class: "btn " + (o.danger === false ? "btn-primary" : "btn-danger") + " btn-block" }, o.label);
+    const form = h("form", { class: "modal" },
+      h("div", { class: "modal-head" }, h("h3", null, o.title),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
+      o.name ? h("p", { class: "confirm-title" }, o.name) : null,
+      h("p", { class: "muted" }, o.text),
+      reason ? field("Причина (попадёт в журнал)", reason) : null,
+      h("div", { class: "modal-actions" },
+        h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const note = reason ? reason.value.trim() : "";
+      if (reason && note.length < 3) { toast("Напишите причину — хотя бы пару слов", "error"); reason.focus(); return; }
+      btn.disabled = true;
+      try {
+        await o.run(note);
+        closeModal();
+        if (o.done) toast(o.done, "success");
+        if (o.after) o.after();
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message || String(err), "error");
+      }
+    });
+    openModal(form);
+  }
+  function adminDeleteListing(l, after) {
+    adminConfirm({ title: "Удалить объявление?", name: l.title, text: "Объявление и его фото исчезнут с сайта навсегда. Продавец увидит, что объявления больше нет.",
+      label: "Удалить", reasonValue: l.reason || "", done: "Объявление удалено", after,
+      run: async (note) => {
+        dropFiles(await adminRpc("admin_delete_listing", { p_id: l.id, p_reason: note }));
+        if (favs.has(l.id)) { favs.delete(l.id); saveFavs(); }
+        removeFromCart(l.id);
+      } });
+  }
+  function adminDeleteReview(id, after) {
+    adminConfirm({ title: "Удалить отзыв?", text: "Отзыв исчезнет со страницы продавца, его оценка пересчитается.", label: "Удалить", done: "Отзыв удалён", after,
+      run: (note) => adminRpc("admin_delete_review", { p_id: id, p_reason: note }) });
+  }
+
+  async function pageAdmin(alive, m, params) {
+    if (!user()) { location.replace("#/login?next=admin"); return; }
+    document.title = "Администрация — " + C.SITE_NAME;
+    const wait = h("div", { class: "state" }, h("div", { class: "spinner" }));
+    view.append(wait);
+    await adminReady;
+    if (!alive()) return;
+    wait.remove();
+    if (!DB19 || !isAdmin) {
+      view.append(stateBox("⛔", "Раздел только для администрации", "У этого аккаунта нет прав администратора.",
+        h("a", { class: "btn btn-primary", href: DB19 ? "#/support" : "#/" }, DB19 ? "Написать в поддержку" : "На главную")));
+      reveal(view);
+      return;
+    }
+    const tabs = { reports: "Жалобы", support: "Поддержка", users: "Люди", reviews: "Отзывы", log: "Журнал" };
+    const TAB_ICO = { reports: "flag", support: "chat", users: "users", reviews: "star", log: "list" };
+    const tab = tabs[params.get("tab")] ? params.get("tab") : "reports";
+    const go = (q) => { history.replaceState(null, "", location.pathname + "#/admin?" + q); router(); };
+    const spin = () => h("div", { class: "state" }, h("div", { class: "spinner" }));
+    const sUsers = h("dd", null, "…"), sItems = h("dd", null, "…"), sOrders = h("dd", null, "…");
+    const cnt = { reports: h("span", { class: "badge", hidden: true }), support: h("span", { class: "badge", hidden: true }) };
+    const setCnt = (el, n) => { el.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; el.hidden = !n; };
+    const loadStats = async () => {
+      const s = await loadAdminTodo();
+      if (!alive() || !s) return;
+      sUsers.textContent = fmtNum(s.users); sItems.textContent = fmtNum(s.listings); sOrders.textContent = fmtNum(s.orders);
+      setCnt(cnt.reports, Number(s.reports) || 0); setCnt(cnt.support, Number(s.support) || 0);
+    };
+    const aside = h("aside", { class: "acc-aside" },
+      h("div", { class: "acc-card" },
+        h("div", { class: "avatar avatar-lg adm-ava", "aria-hidden": "true" }, icon("shield")),
+        h("div", { class: "acc-who" }, h("b", { class: "acc-name adm-name" }, "Администрация"),
+          myProfile ? h("span", { class: "acc-sub" }, "@" + myProfile.nickname) : null)),
+      h("dl", { class: "acc-stats" },
+        h("div", null, h("dt", null, "Людей"), sUsers),
+        h("div", null, h("dt", null, "Объявлений"), sItems),
+        h("div", null, h("dt", null, "Заказов"), sOrders)),
+      h("nav", { class: "acc-nav", "aria-label": "Разделы администрации" },
+        Object.entries(tabs).map(([k, label]) => h("button", { type: "button", class: "acc-tab" + (k === tab ? " on" : ""),
+          "aria-current": k === tab ? "page" : null, onclick: () => { if (k !== tab || params.get("t")) go("tab=" + k); } }, icon(TAB_ICO[k]), label, cnt[k] || null)),
+        h("a", { class: "acc-tab", href: "#/account" }, icon("user"), "Личный кабинет")));
+    const content = h("div", { class: "acc-content" }, h("div", { class: "acc-title" }, h("h1", null, tabs[tab])));
+    view.append(
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Администрация")),
+      h("div", { class: "acc-layout" }, aside, content));
+    reveal(view);
+    loadStats();
+    const list = h("div", { class: "adm-list" }, spin());
+    const empty = (title, text) => { list.replaceChildren(stateBox("📭", title, text)); reveal(list); };
+    const thumbOf = (href, photo) => {
+      const t = h("a", { class: "ord-thumb", href, tabindex: "-1", "aria-hidden": "true" });
+      if (photo) {
+        const img = h("img", Object.assign({ alt: "", loading: "lazy", decoding: "async" }, imgSrc(photo)));
+        img.addEventListener("error", () => t.replaceChildren(icon("c_box")));
+        t.append(img);
+      } else t.append(icon("c_box"));
+      return t;
+    };
+
+    /* --- Жалобы --- */
+    if (tab === "reports") {
+      let open = true;
+      const scope = seg("rscope", [["open", "Новые"], ["closed", "Разобранные"]], "open");
+      const load = async () => {
+        let rows;
+        try { rows = await adminRpc("admin_reports", { p_open: open }); }
+        catch (e) { if (alive()) list.replaceChildren(errorState(e.message, load)); return; }
+        if (!alive()) return;
+        if (!rows.length) { empty(open ? "Новых жалоб нет" : "Разобранных жалоб пока нет", open ? "Когда посетитель пожалуется на объявление, жалоба появится здесь." : ""); return; }
+        list.replaceChildren(...rows.map((r) => h("article", { class: "panel adm-row reveal", "data-report": r.id },
+          thumbOf("#/item/" + r.listing_id, r.photo),
+          h("div", { class: "adm-body" },
+            h("a", { class: "adm-title", href: "#/item/" + r.listing_id }, r.title),
+            h("div", { class: "adm-meta" }, h("span", null, relDate(r.created_at)),
+              r.nickname ? h("a", { href: "#/u/" + r.nickname }, "@" + r.nickname) : null,
+              open && r.open_count > 1 ? h("span", null, "жалоб на это объявление: " + r.open_count) : null),
+            h("p", { class: "adm-text" }, r.reason),
+            open ? h("div", { class: "adm-acts" },
+              h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: async (e) => {
+                const b = e.currentTarget;
+                b.disabled = true;
+                try { await adminRpc("admin_close_report", { p_id: r.id, p_all: false }); toast("Жалоба отклонена"); load(); loadStats(); }
+                catch (err) { b.disabled = false; toast(err.message, "error"); }
+              } }, "Отклонить жалобу"),
+              h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () =>
+                adminDeleteListing({ id: r.listing_id, title: r.title, reason: r.reason }, () => { load(); loadStats(); }) }, icon("trash"), "Удалить объявление")) : null))));
+        reveal(list);
+      };
+      scope.addEventListener("change", () => { open = scope.querySelector("input:checked").value === "open"; list.replaceChildren(spin()); load(); });
+      content.append(h("div", { class: "ord-filters" }, scope), list);
+      await load();
+      return;
+    }
+
+    /* --- Поддержка: одна переписка --- */
+    if (tab === "support" && UUID.test(params.get("t") || "")) {
+      const tid = params.get("t");
+      let meta = null, lastId = 0, count = -1;
+      const who = h("div", { class: "adm-meta" });
+      const log = h("div", { class: "chat-log", "aria-live": "polite" }, spin());
+      const closeBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm" }, "Закрыть обращение");
+      const paintMeta = () => {
+        who.replaceChildren(h("b", null, meta ? meta.name || "Гость" : "Обращение"),
+          meta && meta.nickname ? h("a", { href: "#/u/" + meta.nickname }, "@" + meta.nickname) : h("span", null, "без регистрации"),
+          meta ? h("span", { class: "ord-st " + (meta.status === "open" ? "st-accepted" : "st-cancelled") }, meta.status === "open" ? "Открыто" : "Закрыто") : null);
+        closeBtn.textContent = meta && meta.status === "closed" ? "Открыть снова" : "Закрыть обращение";
+      };
+      const load = async () => {
+        let msgs;
+        try { msgs = await adminRpc("support_admin_read", { p_thread: tid }); }
+        catch (e) { if (alive() && count < 0) log.replaceChildren(errorState(e.message, () => router())); return; }
+        if (!alive()) return;
+        const newest = msgs.length ? msgs[msgs.length - 1].id : 0;
+        if (msgs.length === count && newest === lastId) return;
+        const grew = count >= 0 && newest !== lastId;
+        count = msgs.length; lastId = newest;
+        chatLog(log, msgs, true, "В этой переписке пока нет сообщений.", meta && meta.name);
+        if (grew && log.lastElementChild) log.lastElementChild.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+      };
+      closeBtn.addEventListener("click", async () => {
+        closeBtn.disabled = true;
+        try {
+          const st = await adminRpc("support_admin_close", { p_thread: tid, p_open: !!meta && meta.status === "closed" });
+          meta = Object.assign({}, meta, { status: st });
+          paintMeta();
+          toast(st === "closed" ? "Обращение закрыто" : "Обращение снова открыто");
+          loadStats();
+        } catch (err) { toast(err.message, "error"); }
+        closeBtn.disabled = false;
+      });
+      const form = chatForm("Ответ посетителю", async (body) => {
+        await adminRpc("support_admin_reply", { p_thread: tid, p_body: body });
+        if (alive()) { await load(); loadStats(); }
+      });
+      content.append(
+        h("a", { class: "link adm-back", href: "#/admin?tab=support" }, icon("left"), "Все обращения"),
+        h("section", { class: "panel chat reveal" }, h("div", { class: "adm-head" }, who, closeBtn), log, form));
+      reveal(content);
+      // Сначала шапка (имя, статус), потом сообщения: чтение сбрасывает счётчик непрочитанного
+      try {
+        for (const o of [true, false]) {
+          const rows = await adminRpc("support_admin_threads", { p_open: o });
+          const f = rows.find((x) => x.id === tid);
+          if (f) { meta = f; break; }
+        }
+      } catch (e) {}
+      if (!alive()) return;
+      paintMeta();
+      await load();
+      loadStats();
+      if (alive()) pollWhile(alive, load, 8000);
+      return;
+    }
+
+    /* --- Поддержка: список обращений --- */
+    if (tab === "support") {
+      let open = true;
+      const scope = seg("sscope", [["open", "Открытые"], ["closed", "Закрытые"]], "open");
+      const load = async () => {
+        let rows;
+        try { rows = await adminRpc("support_admin_threads", { p_open: open }); }
+        catch (e) { if (alive()) list.replaceChildren(errorState(e.message, load)); return; }
+        if (!alive()) return;
+        if (!rows.length) { empty(open ? "Открытых обращений нет" : "Закрытых обращений пока нет", open ? "Когда посетитель напишет в поддержку, переписка появится здесь." : ""); return; }
+        list.replaceChildren(...rows.map((t) => h("a", { class: "panel adm-row adm-thread reveal", href: "#/admin?tab=support&t=" + t.id, "data-thread": t.id },
+          h("div", { class: "avatar avatar-md", "aria-hidden": "true" }, (t.name || "Г").trim().charAt(0).toUpperCase()),
+          h("div", { class: "adm-body" },
+            h("div", { class: "adm-head" }, h("b", { class: "adm-title" }, t.name || "Гость"),
+              t.unread_admin ? h("span", { class: "badge" }, String(t.unread_admin)) : null),
+            h("div", { class: "adm-meta" }, h("span", null, relDate(t.updated_at)), h("span", null, t.nickname ? "@" + t.nickname : "без регистрации")),
+            h("p", { class: "adm-text adm-last" }, t.last || "")))));
+        reveal(list);
+      };
+      scope.addEventListener("change", () => { open = scope.querySelector("input:checked").value === "open"; list.replaceChildren(spin()); load(); });
+      content.append(h("div", { class: "ord-filters" }, scope), list);
+      await load();
+      if (alive()) pollWhile(alive, async () => { await load(); loadStats(); }, 20000);
+      return;
+    }
+
+    // Поле поиска для вкладок «Люди» и «Отзывы»
+    const searchBox = (placeholder, label, load) => {
+      const q = h("input", { type: "search", maxlength: 60, placeholder, "aria-label": label, value: params.get("q") || "" });
+      let timer = 0;
+      q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(q.value.trim()), 350); });
+      content.append(h("div", { class: "adm-search" }, q), list);
+      return q;
+    };
+
+    /* --- Люди --- */
+    if (tab === "users") {
+      let seq = 0;
+      const load = async (text) => {
+        const my = ++seq;
+        let rows;
+        try { rows = await adminRpc("admin_users", { p_q: text || "" }); }
+        catch (e) { if (alive() && my === seq) list.replaceChildren(errorState(e.message, () => load(text))); return; }
+        if (!alive() || my !== seq) return;
+        if (!rows.length) { empty("Никого не нашлось", "Проверьте ник или попробуйте часть имени."); return; }
+        list.replaceChildren(...rows.map((p) => {
+          const self = p.id === user().id;
+          return h("article", { class: "panel adm-row reveal", "data-user": p.id },
+            avatarNode(p, "avatar-md"),
+            h("div", { class: "adm-body" },
+              h("div", { class: "adm-head" }, h("a", { class: "adm-title", href: "#/u/" + p.nickname }, sellerTitle(p)),
+                p.is_admin ? h("span", { class: "ord-st st-accepted" }, "Администратор") : null),
+              h("div", { class: "adm-meta" }, h("span", null, "@" + p.nickname), h("span", null, "на сайте с " + sinceDate(p.created_at)),
+                h("span", null, p.listings + " " + plural(p.listings, "объявление", "объявления", "объявлений")),
+                p.reports ? h("b", null, "открытых жалоб: " + p.reports) : null),
+              self ? h("p", { class: "adm-text muted" }, "Это вы.") : h("div", { class: "adm-acts" },
+                h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => adminConfirm({ reason: false, danger: p.is_admin,
+                  title: p.is_admin ? "Снять права администратора?" : "Сделать администратором?", name: sellerTitle(p) + " (@" + p.nickname + ")",
+                  text: p.is_admin ? "Человек больше не сможет удалять чужие объявления и отвечать в поддержке. Его аккаунт останется."
+                    : "Человек сможет удалять любые объявления, отзывы и аккаунты, разбирать жалобы и отвечать в поддержке.",
+                  label: p.is_admin ? "Снять права" : "Назначить", done: p.is_admin ? "Права администратора сняты" : "Администратор назначен",
+                  run: () => adminRpc("admin_set_admin", { p_user: p.id, p_on: !p.is_admin }), after: () => load(text) }) },
+                  icon("shield"), p.is_admin ? "Снять права" : "Сделать администратором"),
+                p.is_admin ? null : h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => adminConfirm({
+                  title: "Удалить аккаунт?", name: sellerTitle(p) + " (@" + p.nickname + ")",
+                  text: "Аккаунт, все его объявления, фото, отзывы и заказы будут удалены навсегда. Это нельзя отменить.",
+                  label: "Удалить", done: "Аккаунт удалён", after: () => { load(text); loadStats(); },
+                  run: async (note) => dropFiles(await adminRpc("admin_delete_user", { p_user: p.id, p_reason: note })) }) },
+                  icon("trash"), "Удалить аккаунт"))));
+        }));
+        reveal(list);
+      };
+      const q = searchBox("Ник, имя или название компании", "Поиск людей", load);
+      await load(q.value.trim());
+      return;
+    }
+
+    /* --- Отзывы --- */
+    if (tab === "reviews") {
+      let seq = 0;
+      const load = async (text) => {
+        const my = ++seq;
+        let rows;
+        try { rows = await adminRpc("admin_reviews", { p_q: text || "" }); }
+        catch (e) { if (alive() && my === seq) list.replaceChildren(errorState(e.message, () => load(text))); return; }
+        if (!alive() || my !== seq) return;
+        if (!rows.length) { empty(text ? "Таких отзывов нет" : "Отзывов пока нет", ""); return; }
+        list.replaceChildren(...rows.map((r) => {
+          const n = Math.max(0, Math.min(5, Number(r.rating) || 0));
+          return h("article", { class: "panel adm-row plain reveal", "data-review": r.id },
+            h("div", { class: "adm-body" },
+              h("div", { class: "adm-head" },
+                h("span", { class: "adm-stars", role: "img", "aria-label": "Оценка " + n + " из 5" }, "★".repeat(n) + "☆".repeat(5 - n)),
+                h("span", { class: "review-role" }, ROLE_LABEL[r.role] || "")),
+              h("div", { class: "adm-meta" }, h("span", null, relDate(r.created_at)),
+                r.author ? h("a", { href: "#/u/" + r.author }, "от @" + r.author) : h("span", null, r.guest_name ? "от гостя «" + r.guest_name + "»" : "автор удалён"),
+                r.target ? h("a", { href: "#/u/" + r.target }, "о " + (r.target_name || "@" + r.target)) : null),
+              r.text ? h("p", { class: "adm-text" }, r.text) : h("p", { class: "adm-text muted" }, "Без текста, только оценка."),
+              h("div", { class: "adm-acts" },
+                h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => adminDeleteReview(r.id, () => { load(text); loadStats(); }) },
+                  icon("trash"), "Удалить отзыв"))));
+        }));
+        reveal(list);
+      };
+      const q = searchBox("Текст отзыва или ник", "Поиск по отзывам", load);
+      await load(q.value.trim());
+      return;
+    }
+
+    /* --- Журнал --- */
+    content.append(h("p", { class: "muted small note adm-lead" }, icon("info"), "Последние сто действий администрации: кто, что и почему удалил."), list);
+    let rows;
+    try { rows = await adminRpc("admin_log_list"); }
+    catch (e) { if (alive()) list.replaceChildren(errorState(e.message, () => router())); return; }
+    if (!alive()) return;
+    if (!rows.length) { empty("Журнал пуст", "Здесь появятся удаления объявлений, отзывов и аккаунтов."); return; }
+    list.replaceChildren(...rows.map((g) => h("article", { class: "panel adm-row plain reveal", "data-log": g.id },
+      h("div", { class: "adm-body" },
+        h("b", { class: "adm-title" }, ADMIN_ACTION[g.action] || g.action),
+        h("div", { class: "adm-meta" }, h("span", null, fullDate(g.created_at)), h("span", null, g.admin ? "@" + g.admin : "администратор удалён")),
+        h("p", { class: "adm-text" }, g.target),
+        g.note ? h("p", { class: "adm-text muted" }, "Причина: " + g.note) : null))));
+    reveal(list);
+  }
+
   /* ----- Каталог категорий (на телефоне — вкладка «Каталог») ----- */
   function pageCategories() {
     document.title = "Каталог товаров — " + C.SITE_NAME;
@@ -3387,8 +3900,9 @@
           "Изменить или удалить своё объявление можно в личном кабинете.",
           C.ADMIN_CONTACT ? "Если забыли пароль, напишите администратору: " + C.ADMIN_CONTACT
             : "Если забыли пароль, обратитесь к администратору сайта.",
-          "Нарушающие правила объявления удаляет модератор."
-        ])));
+          "Нарушающие правила объявления удаляет модератор.",
+          DB19 ? h("span", null, "Вопросы, споры и жалобы на продавца — в ", h("a", { class: "text-link", href: "#/support" }, "чат поддержки"), ".") : null
+        ].filter(Boolean))));
     reveal(view);
   }
 
@@ -3660,9 +4174,11 @@
     [/^\/u\/([A-Za-z0-9_.]{3,24})$/, "user", pageUser],
     [/^\/cart$/, "cart", pageCart],
     [/^\/checkout\/([A-Za-z0-9-]{3,40})$/, "checkout", pageCheckout],
-    [/^\/categories$/, "categories", pageCategories]
+    [/^\/categories$/, "categories", pageCategories],
+    [/^\/support$/, "support", pageSupport],
+    [/^\/admin$/, "admin", pageAdmin]
   ];
-  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog", checkout: "cart" };
+  const NAV_ALIAS = { login: "account", edit: "account", welcome: "account", categories: "catalog", checkout: "cart", admin: "account" };
   const NEEDS_PROFILE = ["new", "edit", "account"];
 
   // «Назад» возвращает страницу такой, какой её оставили: с прокруткой и подгруженными товарами
@@ -3795,11 +4311,12 @@
       const missing = !!error && (error.code === "PGRST202" || /db_version/.test(error.message || ""));
       if (error && !missing) return;
       const v = missing ? 0 : Number(data) || 0;
-      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17 || (v >= 18) !== DB18) {
+      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17 || (v >= 18) !== DB18 || (v >= 19) !== DB19) {
         store.set("db13", v >= 13);
         store.set("db16", v >= 16);
         store.set("db17", v >= 17);
         store.set("db18", v >= 18);
+        store.set("db19", v >= 19);
         let once = false;
         try { once = sessionStorage.getItem("db13flip") === "1"; sessionStorage.setItem("db13flip", "1"); } catch (e) { once = true; }
         if (!once) location.reload();
@@ -3820,7 +4337,18 @@
       /[?&](code|error|error_description)=/.test(location.search);
     try { const { data } = await db.auth.getSession(); session = data.session; } catch (e) { session = null; }
     if (user()) { try { await loadMyProfile(); } catch (e) {} }
+    else loadSupportUnread();
     paintAuth();
+    if (DB19) {
+      $$("[data-db19]").forEach((el) => { el.hidden = false; });
+      // Пока вкладка на виду, изредка проверяем: ответила ли поддержка, пришли ли заказы, есть ли работа у администратора
+      setInterval(() => {
+        if (document.hidden) return;
+        if (user() || supportKey()) loadSupportUnread();
+        if (user()) loadNewOrders();
+        if (isAdmin) loadAdminTodo();
+      }, 120000);
+    }
     db.auth.onAuthStateChange((event, s) => {
       const had = !!user();
       const prevId = had ? user().id : null;
@@ -3830,7 +4358,7 @@
       paintAuth();
       if (had && !user()) {
         const p = location.hash.replace(/^#/, "").split("?")[0];
-        if (/^\/(account|edit\/)/.test(p)) location.hash = "#/";
+        if (/^\/(account|admin|edit\/)/.test(p)) location.hash = "#/";
       }
     });
     if (authInUrl) {
