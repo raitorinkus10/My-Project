@@ -337,6 +337,29 @@
     playIn($$(".hc", hero), { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, { duration: 0.5, ease: EASE, delay: st(0.035, { startDelay: 0.45 }) });
     playIn($$(".float", hero), { opacity: [0, 1] }, { duration: 0.6, ease: "ease-out", delay: st(0.15, { startDelay: 0.85 }) });
   }
+  // Крупный заголовок подгоняется под ширину: если строка шире блока, шрифт уменьшается
+  function fitTitle(el) {
+    if (!el || !el.isConnected) return;
+    // Без переходов: иначе при «уменьшить движение» замер сразу после смены размера видит старую ширину
+    [el].concat(Array.from(el.children)).forEach((n) => n.style.setProperty("transition", "none", "important"));
+    el.style.fontSize = "";
+    const room = (el.parentElement || el).clientWidth;
+    if (!room) return;
+    const widthNow = () => Math.max.apply(null, Array.from(el.children).map((s) => s.scrollWidth).concat(el.scrollWidth));
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    // Ширина строки пропорциональна размеру шрифта, поэтому хватает одного-двух шагов
+    for (let i = 0; i < 3; i++) {
+      const widest = widthNow();
+      if (widest <= room + 1 || size <= 22) break;
+      size = Math.max(22, Math.floor(size * (room / widest) * 0.985));
+      el.style.fontSize = size + "px";
+    }
+  }
+  // Перемеряем при повороте экрана и после загрузки шрифтов: запасной шрифт у́же фирменного
+  const fitHeroTitle = () => fitTitle($(".hero-title", view));
+  let fitTimer = 0;
+  window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitHeroTitle, 120); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitHeroTitle);
   // Лёгкий параллакс первого экрана за курсором (только мышь)
   function heroParallax(hero) {
     if (!canAnimate() || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
@@ -758,6 +781,8 @@
       ].map(([t, d], i) => h("li", { class: "step reveal" }, h("span", { class: "step-n" }, String(i + 1).padStart(2, "0")), h("b", null, t), h("p", null, d)))));
 
     view.append(hero, perks, salesSec, orderedSec, feedSec, cta, shopsSec, steps);
+    fitHeroTitle();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeroTitle);
     introHero(hero);
     heroParallax(hero);
     reveal(view);
@@ -2382,7 +2407,14 @@
 
     loadRatings(u.id).then((r) => {
       if (!alive()) return;
-      statRating.textContent = r.seller.count ? r.seller.avg.toFixed(1).replace(".", ",") + " из 5" : "нет отзывов";
+      // Коротко, чтобы помещалось в плитку при любом размере шрифта: «4,8 ★» или прочерк
+      if (r.seller.count) {
+        statRating.replaceChildren(r.seller.avg.toFixed(1).replace(".", ","), h("span", { class: "star", "aria-hidden": "true" }, "★"));
+        statRating.title = "Рейтинг продавца: " + r.seller.avg.toFixed(1).replace(".", ",") + " из 5";
+      } else {
+        statRating.textContent = "—";
+        statRating.title = "Отзывов пока нет";
+      }
     });
 
     /* --- Вкладка «Объявления» --- */

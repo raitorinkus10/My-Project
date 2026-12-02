@@ -257,6 +257,7 @@
 .contact-btns > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .contact-locked { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: var(--surface-2); font-size: 14.5px; }
 .row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.row-actions .btn, .contact-btns .btn, .filters-actions .btn { padding-left: 8px; padding-right: 8px; gap: 7px; min-width: 0; }
 .buy-note { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); padding-top: 14px; border-top: 1px solid var(--line); }
 .buy-note .ic { width: 16px; height: 16px; color: var(--ok); margin-top: 2px; }
 
@@ -497,17 +498,19 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
 .acc-sub { color: var(--muted); font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-who .acc-badge { margin-top: 6px; }
 .acc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 12px 12px; }
-.acc-stats > div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 12px 8px; border-radius: 14px; background: var(--surface-2); text-align: center; min-width: 0; }
-.acc-stats dt { font-size: 11px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acc-stats dd { font-family: var(--font-d); font-weight: 800; font-size: 18px; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acc-stats > div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 12px 3px; border-radius: 14px; background: var(--surface-2); text-align: center; min-width: 0; }
+.acc-stats dt { font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-stats dd { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; overflow: hidden; font-family: var(--font-d); font-weight: 800; font-size: 18px; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acc-stats dd .star { font-size: 14px; }
 .acc-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 10px; }
 .acc-tab { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; font-size: 14.5px; font-weight: 600; text-align: left; color: var(--text); transition: background-color 0.2s, color 0.2s; }
 .acc-tab:hover { background: var(--surface-2); }
 .acc-tab.on { background: var(--brand-soft); color: var(--brand-text); font-weight: 700; }
 .acc-tab.out, .acc-tab.out .ic { color: var(--danger); }
 .acc-content { min-width: 0; }
-.acc-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.acc-title h1 { font-size: 34px; letter-spacing: -0.04em; }
+.acc-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.acc-title h1 { font-size: 34px; letter-spacing: -0.04em; min-width: 0; }
+.acc-title .btn { flex: none; }
 .acc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .danger-zone { box-shadow: inset 0 0 0 1.5px var(--danger); }
 .danger-zone h2 { color: var(--danger); }
@@ -622,16 +625,16 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .g-dots { display: flex; }
   .item-skel { grid-template-columns: minmax(0, 1fr); }
   body[data-route="item"] .bottom-nav { display: none; }
-  body[data-route="item"] .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body[data-route="item"] .toasts { bottom: calc(100px + env(safe-area-inset-bottom)); }
   body[data-route="item"] .to-top { display: none; }
-  body[data-route="item"] .ft { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body[data-route="item"] .ft { margin-bottom: calc(100px + env(safe-area-inset-bottom)); }
   .buy-bar {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; view-transition-name: buybar;
     position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 70; padding: 10px 10px 10px 18px; border-radius: 24px;
     background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); box-shadow: var(--sh-3);
   }
-  .buy-bar-price { display: flex; flex-direction: column; min-width: 0; }
-  .buy-bar-price .bar-price { font-size: 22px; }
+  .buy-bar-price { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .buy-bar-price .bar-price { font-size: clamp(17px, 5.4vw, 22px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .buy-bar-price s { font-size: 12px; color: var(--muted); }
   .buy-bar-call { width: 48px; padding: 0; }
   .buy-bar-cart { padding: 0 18px; }
@@ -650,10 +653,11 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   /* Кабинет */
   .acc-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .acc-aside { position: static; }
-  .acc-nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 0 12px 12px; gap: 4px; }
-  .acc-nav::-webkit-scrollbar { display: none; }
-  .acc-tab { width: auto; white-space: nowrap; flex: none; background: var(--surface-2); min-height: 44px; }
-  .acc-title h1 { font-size: 26px; }
+  /* Разделы кабинета видны все сразу: переносятся в несколько строк, а не прячутся за краем */
+  .acc-nav { flex-direction: row; flex-wrap: wrap; padding: 0 12px 12px; gap: 6px; }
+  .acc-tab { width: auto; flex: 1 1 auto; justify-content: center; white-space: nowrap; background: var(--surface-2); min-height: 44px; padding: 0 14px; }
+  .acc-title h1 { font-size: 25px; }
+  .acc-title .btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
 
   /* Продавец */
   .profile-hero { padding: 24px; border-radius: 28px; }
@@ -661,7 +665,7 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .profile-main .avatar-xl { width: 72px; height: 72px; font-size: 28px; }
   .profile-who h1 { font-size: 26px; }
   .profile-actions { grid-column: 1 / -1; }
-  .profile-actions .btn { flex: 1; }
+  .profile-actions .btn { flex: 1 1 150px; padding-left: 14px; padding-right: 14px; }
   .profile-ratings { gap: 12px 32px; }
 
   .rules { grid-template-columns: minmax(0, 1fr); }
@@ -677,6 +681,7 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .hero-actions .btn { width: 100%; }
   .hero-tags { margin-top: 20px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-self: stretch; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
   .hero-tags::-webkit-scrollbar { display: none; }
+  .hero-tags { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
   .hero-tags > * { flex: none; }
   .hero-cats { padding: 12px; border-radius: 24px; translate: none; }
   .hero-cats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -726,7 +731,7 @@ a.seller:hover .seller-info b { color: var(--brand-text); }
   .my-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px 14px; padding: 14px 16px; align-items: start; grid-template-areas: "thumb info info" "thumb price act"; }
   .my-thumb { grid-area: thumb; }
   .my-info { grid-area: info; }
-  .my-price { grid-area: price; text-align: left; align-self: center; }
+  .my-price { grid-area: price; text-align: left; align-self: center; font-size: clamp(15px, 4.8vw, 20px); min-width: 0; }
   .my-actions { grid-area: act; }
   .my-title { font-size: 14.5px; }
   .attrs-grid { grid-template-columns: minmax(0, 1fr); }

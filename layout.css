@@ -175,12 +175,13 @@
 .ft .logo { color: var(--inv-ink); }
 .ft .logo-slogan { color: var(--inv-muted); }
 .ft-grid { display: grid; grid-template-columns: 1.4fr 1.6fr 1fr 1fr; gap: 40px; }
+.ft-grid > * { min-width: 0; }
 .ft-brand p { color: var(--inv-muted); margin-top: 18px; max-width: 360px; font-size: 14px; line-height: 1.6; }
 .ft-safe { padding: 14px 16px; border-radius: 16px; background: var(--inv-glass); box-shadow: inset 0 0 0 1px var(--inv-line); color: var(--inv-ink) !important; }
 .ft-col h2 { font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--inv-muted); margin-bottom: 16px; }
 .ft-col ul { list-style: none; }
-.ft-col li { margin-bottom: 10px; }
-.ft-col a { color: var(--inv-ink); opacity: 0.86; transition: opacity 0.2s, padding-left 0.3s var(--ease); }
+.ft-col li { margin-bottom: 10px; min-width: 0; }
+.ft-col a { max-width: 100%; overflow-wrap: anywhere; color: var(--inv-ink); opacity: 0.86; transition: opacity 0.2s, padding-left 0.3s var(--ease); }
 .ft-col a:hover { opacity: 1; padding-left: 4px; }
 .ft-cats { columns: 2; column-gap: 24px; }
 .ft-bottom {
@@ -191,6 +192,7 @@
 
 /* ---------- Нижнее меню (телефон) ---------- */
 .bottom-nav { display: none; }
+.dock-scrim { display: none; }
 
 /* ---------- Уведомления и «наверх» ---------- */
 .toasts {
@@ -285,10 +287,18 @@
   .bottom-nav .bn-add > .ic { background: var(--grad-brand); color: var(--brand-ink); box-shadow: var(--glow); }
   .bottom-nav .badge { position: absolute; top: 6px; left: calc(50% + 8px); }
 
-  .toasts { bottom: calc(90px + env(safe-area-inset-bottom)); }
-  .to-top { bottom: calc(90px + env(safe-area-inset-bottom)); right: 14px; width: 44px; height: 44px; }
+  /* Под плавающим меню содержимое мягко растворяется, а не торчит из-под него */
+  .dock-scrim {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 69; pointer-events: none;
+    height: calc(104px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 0, var(--bg) 26%, transparent 100%);
+  }
 
-  .ft { margin-top: 32px; padding-top: 40px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; }
+  .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .to-top { bottom: calc(100px + env(safe-area-inset-bottom)); right: 14px; width: 44px; height: 44px; z-index: 71; }
+
+  /* Подвал — отдельная тёмная карточка, которая заканчивается над меню */
+  .ft { margin: 32px 6px calc(96px + env(safe-area-inset-bottom)); padding-top: 40px; padding-bottom: 0; border-radius: 28px; }
   .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; }
   .ft-brand, .ft-col-wide { grid-column: 1 / -1; }
   .ft-bottom .ver { margin-left: 0; }

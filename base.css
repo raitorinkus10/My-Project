@@ -137,6 +137,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -191,7 +192,7 @@ main:focus { outline: none; }
 
 /* ---------- Кнопки ---------- */
 .btn {
-  position: relative; isolation: isolate; overflow: hidden;
+  position: relative; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   min-height: 46px; padding: 0 22px;
   border: 0; border-radius: 14px;
@@ -202,7 +203,7 @@ main:focus { outline: none; }
 .btn .ic { width: 18px; height: 18px; }
 .btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:disabled { opacity: 0.5; }
-.btn-primary, .btn-accent { background: var(--grad-brand); color: var(--brand-ink); box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn-primary, .btn-accent { overflow: hidden; background: var(--grad-brand); color: var(--brand-ink); box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .btn-primary::after, .btn-accent::after {
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.32) 50%, transparent 70%);
@@ -346,7 +347,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 @media (max-width: 759px) {
   h1 { font-size: 27px; }
   h2 { font-size: 20px; }
+  h1, h2 { -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 13 4 4; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px; }
-  .btn { min-height: 48px; }
+  .btn { min-height: 48px; white-space: normal; overflow-wrap: anywhere; padding-top: 8px; padding-bottom: 8px; }
   .btn-sm { min-height: 40px; }
 }

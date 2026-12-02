@@ -13,7 +13,7 @@
 .crumbs > :last-child:not(.ic) { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
 
 .page-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 22px; }
-.page-head h1 { font-size: 40px; letter-spacing: -0.035em; }
+.page-head h1 { font-size: 40px; letter-spacing: -0.035em; min-width: 0; max-width: 100%; }
 .page-count { font-size: 14px; font-weight: 600; color: var(--muted); }
 
 .section { margin-top: 72px; }
@@ -260,6 +260,7 @@ a.card:hover .card-title { color: var(--brand-text); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -6px -8px 0 0; }
 .modal-head h3 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
 .modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.modal-actions .btn { padding-left: 12px; padding-right: 12px; min-width: 0; }
 .confirm-title { font-weight: 700; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); overflow-wrap: anywhere; }
 .radio-list { display: flex; flex-direction: column; gap: 4px; }
 .radio { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; cursor: pointer; font-size: 15px; font-weight: 500; transition: background-color 0.2s; }
@@ -305,8 +306,22 @@ a.review-author:hover b { color: var(--brand-text); }
 .rev-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 
 /* ---------- Адаптив ---------- */
+@media (min-width: 900px) {
+  /* Ленты не обрываются резко: правый край мягко растворяется в поле страницы */
+  .rail {
+    margin-right: -28px; padding-right: 28px; scroll-padding-right: 28px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .subnav {
+    margin-right: -28px; padding-right: 44px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+  }
+}
 @media (max-width: 899px) {
   .rail-arrows { display: none !important; }
+  /* Ленты доходят до самого края экрана */
+  .rail { margin: -10px -16px -24px; padding: 10px 16px 24px; scroll-padding: 0 16px; }
+  .subnav { margin: -4px -16px 16px; padding: 4px 16px; }
 }
 @media (max-width: 759px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
