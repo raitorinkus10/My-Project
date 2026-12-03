@@ -20,6 +20,9 @@ do $$ begin
     alter table public.profiles add constraint profiles_payment_info_check check (char_length(payment_info) <= 500);
   end if;
 end $$;
+-- Права на профиль выданы по колонкам: новую колонку открываем отдельно, иначе профиль с реквизитами не сохранится
+grant select (payment_info) on public.profiles to anon, authenticated;
+grant insert (payment_info), update (payment_info) on public.profiles to authenticated;
 
 -- ---------- 2. Отзывы без входа ----------
 -- У отзыва гостя нет автора (author_id пуст), зато есть имя. Гость пишет только о продавце.

@@ -34,7 +34,10 @@ create policy l_del on public.listings for delete to authenticated using (user_i
 alter table public.listings add column contact text not null default '+373 00 000 000';
 alter table public.listings add column price numeric, add column currency text not null default 'MDL';
 grant select (id, created_at, user_id, title, photos, price, currency) on public.listings to anon;
-grant select, insert, update, delete on public.listings, public.profiles to authenticated;
+grant select, insert, update, delete on public.listings to authenticated;
+-- Как в настоящей базе: писать в профиль можно только перечисленные колонки (новую колонку нужно открыть отдельно)
+grant select, delete on public.profiles to authenticated;
+grant insert (nickname, display_name, account_type), update (nickname, display_name, account_type) on public.profiles to authenticated;
 grant all on all tables in schema public to service_role;
 
 insert into auth.users (id) values
