@@ -1,14 +1,16 @@
 // Ищет «артефакты»: текст, который вылезает из своего блока или обрезан краем родителя.
-// usage: node clip.js [widths] [users]   напр.: node clip.js 360,390,412 guest,fresh,shop
+// usage: node clip.js [widths] [users]   напр.: node clip.js 360,390,412 guest,fresh,shop,applicant,waiting
 const { chromium } = require('playwright');
 const { install, fakeSession, freshSession } = require('./mock');
 const widths = (process.argv[2] || '360,390,412').split(',').map(Number);
-const users = (process.argv[3] || 'guest,fresh,shop').split(',');
+const users = (process.argv[3] || 'guest,fresh,shop,applicant,waiting').split(',');
 const SCALE = Number(process.argv[4] || 1);
 const ROUTES = {
   guest: ['/', '/catalog', '/catalog?cat=electronics', '/item/1', '/item/9', '/cart', '/categories', '/login', '/u/techmarket', '/u/ivan.k', '/favorites', '/rules', '/privacy', '/checkout/u-shop-a', '/support'],
-  fresh: ['/account', '/account?tab=profile', '/account?tab=security', '/account?tab=orders', '/checkout/u-shop-a', '/new', '/u/raitorinkus', '/favorites', '/cart', '/support', '/admin', '/admin?tab=support', '/admin?tab=support&t=22222222-2222-4222-8222-222222222222', '/admin?tab=users', '/admin?tab=reviews', '/admin?tab=log'],
+  fresh: ['/account', '/account?tab=profile', '/account?tab=security', '/account?tab=orders', '/checkout/u-shop-a', '/new', '/u/raitorinkus', '/favorites', '/cart', '/support', '/admin', '/admin?tab=support', '/admin?tab=support&t=22222222-2222-4222-8222-222222222222', '/admin?tab=sellers', '/admin?tab=users', '/admin?tab=reviews', '/admin?tab=log'],
   shop: ['/account', '/account?tab=orders', '/account?tab=profile', '/new', '/edit/1', '/item/1', '/support'],
+  applicant: ['/new', '/account'],
+  waiting: ['/new', '/account'],
 };
 
 function scan() {
@@ -69,12 +71,12 @@ function scan() {
   for (const w of widths) for (const u of users) {
     const ctx = await b.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, colorScheme: 'light', reducedMotion: 'reduce' });
     await ctx.addInitScript(() => { try { localStorage.setItem('theme', 'light'); localStorage.setItem('favs', '[1,3]'); localStorage.setItem('cart', '[1,2,6,9,13]'); } catch (e) {} });
-    const sess = u === 'fresh' ? freshSession : u === 'shop' ? fakeSession : null;
+    const sess = u === 'shop' ? fakeSession : u === 'guest' ? null : freshSession;
     if (sess) {
       await ctx.addInitScript((ss) => { try { localStorage.setItem('sb-kwgtwhonqvnhnhqgpdem-auth-token', JSON.stringify(ss)); } catch (e) {} }, sess);
       await ctx.route(/supabase\.co\/auth\/v1\/user/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sess.user) }));
     }
-    const p = await ctx.newPage(); await install(p, { orders: true, threads: true, admin: u === 'fresh', adminLog: true, userId: sess ? sess.user.id : undefined });
+    const p = await ctx.newPage(); await install(p, { orders: true, threads: true, admin: u === 'fresh', adminLog: true, sellers: u === 'fresh', seller: u === 'applicant' ? 'rejected' : u === 'waiting' ? 'pending' : undefined, userId: sess ? sess.user.id : undefined });
     p.on('pageerror', (e) => console.log('PAGEERROR', u, e.message));
     for (const r of ROUTES[u]) {
       await p.goto('http://127.0.0.1:8765/index.html#' + r, { waitUntil: 'networkidle' });

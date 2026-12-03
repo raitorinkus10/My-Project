@@ -155,6 +155,9 @@
   // Обновление базы №19 (supabase/update-19-admin-support.sql): кабинет администратора и чат с поддержкой.
   // Без него ссылки на поддержку и раздел администрации скрыты.
   const DB19 = store.get("db19", false) === true;
+  // Обновление базы №20 (supabase/update-20-seller-approval.sql): продавать может только тот, чью заявку
+  // одобрила администрация. Без него объявления размещает любой вошедший, как раньше.
+  const DB20 = store.get("db20", false) === true;
   const maxPhotos = () => (DB13 ? C.MAX_PHOTOS : Math.min(C.MAX_PHOTOS, 8));
   // Серверная часть сайта (Cloudflare Workers, папка worker/). Есть не на каждом адресе: на GitHub Pages её нет.
   // Сайт сам проверяет это при открытии и запоминает ответ; всё, что зависит от сервера, без него работает по-старому.
@@ -189,6 +192,7 @@
     paintAuth();
     loadNewOrders();
     adminReady = loadAdmin().catch(() => {});
+    sellerReady = loadSeller().catch(() => {});
     loadSupportUnread();
     return myProfile;
   }
@@ -197,6 +201,11 @@
   let newOrders = 0;
   let isAdmin = false, adminTodo = 0, supportUnread = 0;
   let adminReady = Promise.resolve();
+  // Одобрение продавцов (обновление №20). status: open — проверка не включена (на сайте ещё нет администраторов),
+  // none — заявки нет, pending — ждёт решения, approved — можно продавать, rejected — отказ (причина в note).
+  let seller = { status: "open" };
+  let sellerReady = Promise.resolve();
+  const canSell = () => !DB20 || seller.status === "approved" || seller.status === "open";
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   function paintOrderBadges() {
     paintBadge("[data-order-count]", newOrders);
@@ -213,7 +222,7 @@
   async function loadAdminTodo() {
     const { data, error } = await db.rpc("admin_stats");
     if (error || !data) return null;
-    adminTodo = (Number(data.reports) || 0) + (Number(data.support) || 0);
+    adminTodo = (Number(data.reports) || 0) + (Number(data.support) || 0) + (Number(data.sellers) || 0);
     paintOrderBadges();
     return data;
   }
@@ -226,6 +235,26 @@
     adminTodo = 0;
     paintOrderBadges();
     if (isAdmin) await loadAdminTodo();
+  }
+  async function loadSeller(rerender) {
+    if (!DB20 || !user()) { seller = { status: "open" }; return; }
+    const me = user().id;
+    const { data, error } = await db.rpc("seller_status");
+    if (!user() || user().id !== me) return;
+    // При сбое сети форму не прячем: решает всё равно база
+    if (error || !data || !data.status) return;
+    seller = data;
+    // Сообщаем о решении администрации один раз — когда статус изменился с прошлого захода
+    const key = me + ":" + data.status, was = store.get("sellerSeen", "");
+    if (was !== key && !/^#\/new(\?|$)/.test(location.hash)) {
+      if (data.status === "approved" && was === me + ":pending")
+        toast("Заявку одобрили — можно размещать объявления", "success", { href: "#/new", label: "Разместить" });
+      else if (data.status === "rejected" && (was === me + ":pending" || was === me + ":approved"))
+        toast(was === me + ":approved" ? "Администрация отозвала разрешение продавать" : "Заявку продавца отклонили", "error", { href: "#/new", label: "Подробнее" });
+    }
+    store.set("sellerSeen", key);
+    // Человек ждал на странице заявки — показываем ему форму объявления (или отказ) сразу
+    if (rerender && was !== key && /^#\/(new|edit\/)/.test(location.hash)) router();
   }
   async function loadSupportUnread() {
     if (!DB19) return;
@@ -299,6 +328,7 @@
     $$("[data-auth-label]").forEach((el) => { el.textContent = u ? "Кабинет" : "Войти"; });
     const hu = $("#hdUser .hd-ava");
     if (hu) hu.replaceChildren(u && myProfile ? avatarNode(myProfile) : icon("user"));
+    if (!u) { seller = { status: "open" }; sellerReady = Promise.resolve(); }
     if (!u && (newOrders || isAdmin || adminTodo || supportUnread)) {
       newOrders = 0; isAdmin = false; adminTodo = 0; supportUnread = 0; adminReady = Promise.resolve();
       paintOrderBadges();
@@ -1918,14 +1948,83 @@
     return h("div", { class: "form-layout" }, form, aside);
   }
 
-  async function pageNew() {
-    document.title = "Новое объявление — " + C.SITE_NAME;
+  // Заявка продавца (обновление №20): показывается вместо формы объявления, пока администрация не одобрила человека.
+  function sellerPanel() {
+    const box = h("section", { class: "panel sell-gate reveal" });
+    const form = () => {
+      const own = user() && user().phone ? normPhone(user().phone) : null;
+      const about = h("textarea", { rows: 5, maxlength: 1000, required: true, name: "about",
+        placeholder: "Например: продаю мёд со своей пасеки в Оргееве, около 40 банок в сезон. Отправляю почтой по Молдове.", value: seller.about || "" });
+      const phone = h("input", { type: "tel", inputmode: "tel", autocomplete: "tel", required: true, name: "phone", maxlength: 20,
+        placeholder: "+373 60 000 000", value: fmtPhone(seller.phone || own || "") });
+      const btn = h("button", { type: "submit", class: "btn btn-primary" }, icon("send"), seller.status === "none" ? "Отправить заявку" : "Отправить снова");
+      const f = h("form", { class: "sell-form", novalidate: true },
+        field("Кто вы и что будете продавать", about, "От 20 знаков. Чем понятнее заявка, тем быстрее её одобрят."),
+        field("Телефон для связи", phone, "Номер Молдовы. Его видит только администрация, на сайте он не показывается."),
+        h("div", { class: "sell-acts" }, btn,
+          seller.status === "pending" ? h("button", { type: "button", class: "btn btn-ghost", onclick: () => paint(false) }, "Отмена") : null));
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = about.value.trim(), tel = normPhone(phone.value);
+        if (text.length < 20) { toast("Расскажите чуть подробнее — хотя бы 20 знаков", "error"); about.focus(); return; }
+        if (!tel) { toast("Укажите телефон Молдовы, например +373 60 000 000", "error"); phone.focus(); return; }
+        btn.disabled = true;
+        const { data, error } = await db.rpc("seller_apply", { p_about: text, p_phone: tel });
+        if (error) { btn.disabled = false; toast(error.message, "error"); return; }
+        seller = { status: data === "approved" ? "approved" : "pending", about: text, phone: tel, note: "", at: new Date().toISOString() };
+        if (user()) store.set("sellerSeen", user().id + ":" + seller.status);
+        if (seller.status === "approved") { router(); return; }
+        toast("Заявка отправлена", "success");
+        paint(false);
+      });
+      return f;
+    };
+    const paint = (editing) => {
+      const st = seller.status;
+      const head = st === "pending" ? ["clock", "Заявка на рассмотрении", "Администрация проверит её и ответит — обычно в течение дня. Как только заявку одобрят, здесь откроется форма объявления."]
+        : st === "rejected" ? ["alert", "Заявку отклонили", "Поправьте заявку и отправьте её снова."]
+        : ["shield", "Сначала — заявка продавца", "Продавать на сайте могут только проверенные продавцы. Расскажите, кто вы и что собираетесь продавать: администрация посмотрит заявку и откроет размещение объявлений. Покупать можно и без заявки."];
+      const kids = [h("div", { class: "sell-head" }, h("div", { class: "sell-ico st-" + st, "aria-hidden": "true" }, icon(head[0])),
+        h("div", { class: "sell-head-text" }, h("h2", null, head[1]), h("p", { class: "muted" }, head[2])))];
+      if (st === "rejected" && seller.note) kids.push(h("p", { class: "sell-note" }, h("b", null, "Причина: "), seller.note));
+      if (st === "pending" && !editing) {
+        kids.push(h("dl", { class: "sell-sent" },
+            h("div", null, h("dt", null, "Отправлена"), h("dd", null, seller.at ? fullDate(seller.at) : "только что")),
+            h("div", null, h("dt", null, "Телефон"), h("dd", null, fmtPhone(seller.phone))),
+            h("div", { class: "wide" }, h("dt", null, "Что вы написали"), h("dd", null, seller.about || ""))),
+          h("div", { class: "sell-acts" },
+            h("button", { type: "button", class: "btn btn-ghost", onclick: () => paint(true) }, icon("pencil"), "Изменить заявку"),
+            DB19 ? h("a", { class: "btn btn-ghost", href: "#/support" }, icon("chat"), "Написать в поддержку") : null));
+      } else kids.push(form());
+      box.replaceChildren(...kids);
+    };
+    paint(false);
+    return box;
+  }
+  // Ждём ответа базы, можно ли этому человеку продавать. true — показана заявка вместо формы.
+  async function sellerGate(alive) {
+    if (!DB20 || !user()) return false;
+    const wait = h("div", { class: "state" }, h("div", { class: "spinner" }));
+    view.append(wait);
+    await sellerReady;
+    if (!alive()) return true;
+    wait.remove();
+    return !canSell();
+  }
+
+  async function pageNew(alive) {
+    const gate = await sellerGate(alive);
+    if (!alive()) return;
+    const title = gate ? "Заявка продавца" : "Новое объявление";
+    document.title = title + " — " + C.SITE_NAME;
     view.append(
-      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, "Новое объявление")),
-      h("div", { class: "page-head" }, h("h1", null, "Новое объявление"), h("span", { class: "page-count" }, "Размещение бесплатное")));
+      h("nav", { class: "crumbs" }, h("a", { href: "#/" }, "Главная"), icon("right"), h("span", null, title)),
+      h("div", { class: "page-head" }, h("h1", null, title), gate ? null : h("span", { class: "page-count" }, "Размещение бесплатное")));
     if (!user()) {
       view.append(loginPrompt("Войдите, чтобы подать объявление",
         "С аккаунтом вы сможете редактировать и удалять свои объявления в личном кабинете.", "new"));
+    } else if (gate) {
+      view.append(sellerPanel());
     } else {
       view.append(listingForm(null));
     }
@@ -1941,6 +2040,10 @@
     if (!user()) {
       view.append(loginPrompt("Войдите в аккаунт", "Редактировать можно только свои объявления.", "edit/" + id));
       reveal(view);
+      return;
+    }
+    if (await sellerGate(alive)) {
+      if (alive()) { view.append(sellerPanel()); reveal(view); }
       return;
     }
     const loading = h("div", { class: "state" }, h("div", { class: "spinner" }));
@@ -2791,6 +2894,18 @@
         h("div", { class: "my-thumb sk" }), h("div", { class: "my-info" }, h("div", { class: "sk sk-line w60" }), h("div", { class: "sk sk-line w40" })))));
       content.append(list);
       reveal(view);
+      if (DB20) sellerReady.then(() => {
+        if (!alive() || canSell()) return;
+        const t = seller.status === "pending" ? ["clock", "Заявка продавца на рассмотрении", "Как только её одобрят, вы сможете размещать объявления.", "Посмотреть"]
+          : seller.status === "rejected" ? ["alert", "Заявку продавца отклонили", seller.note ? "Причина: " + seller.note : "Поправьте её и отправьте снова.", "Исправить"]
+          : ["shield", "Чтобы продавать, подайте заявку", "Администрация проверяет продавцов — это займёт пару минут.", "Подать заявку"];
+        const banner = h("a", { class: "panel sell-banner reveal", href: "#/new", "data-seller-banner": seller.status },
+          h("span", { class: "sell-ico st-" + seller.status, "aria-hidden": "true" }, icon(t[0])),
+          h("span", { class: "sell-banner-text" }, h("b", null, t[1]), h("span", { class: "muted" }, t[2])),
+          h("span", { class: "btn btn-primary btn-sm" }, t[3]));
+        list.before(banner);
+        reveal(content);
+      });
       const { data, error } = await db.from("listings").select(LIST_FIELDS)
         .eq("user_id", u.id).order("created_at", { ascending: false });
       if (!alive()) return;
@@ -3522,7 +3637,8 @@
   }
 
   const ADMIN_ACTION = { delete_listing: "Удалено объявление", delete_review: "Удалён отзыв", delete_user: "Удалён аккаунт",
-    grant_admin: "Назначен администратор", revoke_admin: "Сняты права администратора" };
+    grant_admin: "Назначен администратор", revoke_admin: "Сняты права администратора",
+    approve_seller: "Одобрен продавец", reject_seller: "Отклонена заявка продавца", revoke_seller: "Отозвано разрешение продавать" };
   async function adminRpc(fn, args) {
     const { data, error } = await db.rpc(fn, args || {});
     if (error) throw new Error(error.message);
@@ -3535,14 +3651,14 @@
   }
   // Окно подтверждения для действий администрации. Причина записывается в журнал.
   function adminConfirm(o) {
-    const reason = o.reason === false ? null : h("textarea", { rows: 3, maxlength: 300, placeholder: "Например: мошенничество, две жалобы", "aria-label": "Причина", value: o.reasonValue || "" });
+    const reason = o.reason === false ? null : h("textarea", { rows: 3, maxlength: 300, placeholder: o.reasonHint || "Например: мошенничество, две жалобы", "aria-label": "Причина", value: o.reasonValue || "" });
     const btn = h("button", { type: "submit", class: "btn " + (o.danger === false ? "btn-primary" : "btn-danger") + " btn-block" }, o.label);
     const form = h("form", { class: "modal" },
       h("div", { class: "modal-head" }, h("h3", null, o.title),
         h("button", { type: "button", class: "icon-btn", "aria-label": "Закрыть", onclick: closeModal }, icon("close"))),
       o.name ? h("p", { class: "confirm-title" }, o.name) : null,
       h("p", { class: "muted" }, o.text),
-      reason ? field("Причина (попадёт в журнал)", reason) : null,
+      reason ? field(o.reasonLabel || "Причина (попадёт в журнал)", reason) : null,
       h("div", { class: "modal-actions" },
         h("button", { type: "button", class: "btn btn-ghost btn-block", onclick: closeModal }, "Отмена"), btn));
     form.addEventListener("submit", async (e) => {
@@ -3590,19 +3706,20 @@
       reveal(view);
       return;
     }
-    const tabs = { reports: "Жалобы", support: "Поддержка", users: "Люди", reviews: "Отзывы", log: "Журнал" };
-    const TAB_ICO = { reports: "flag", support: "chat", users: "users", reviews: "star", log: "list" };
+    const tabs = DB20 ? { reports: "Жалобы", support: "Поддержка", sellers: "Продавцы", users: "Люди", reviews: "Отзывы", log: "Журнал" }
+      : { reports: "Жалобы", support: "Поддержка", users: "Люди", reviews: "Отзывы", log: "Журнал" };
+    const TAB_ICO = { reports: "flag", support: "chat", sellers: "shop", users: "users", reviews: "star", log: "list" };
     const tab = tabs[params.get("tab")] ? params.get("tab") : "reports";
     const go = (q) => { history.replaceState(null, "", location.pathname + "#/admin?" + q); router(); };
     const spin = () => h("div", { class: "state" }, h("div", { class: "spinner" }));
     const sUsers = h("dd", null, "…"), sItems = h("dd", null, "…"), sOrders = h("dd", null, "…");
-    const cnt = { reports: h("span", { class: "badge", hidden: true }), support: h("span", { class: "badge", hidden: true }) };
+    const cnt = { reports: h("span", { class: "badge", hidden: true }), support: h("span", { class: "badge", hidden: true }), sellers: h("span", { class: "badge", hidden: true }) };
     const setCnt = (el, n) => { el.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; el.hidden = !n; };
     const loadStats = async () => {
       const s = await loadAdminTodo();
       if (!alive() || !s) return;
       sUsers.textContent = fmtNum(s.users); sItems.textContent = fmtNum(s.listings); sOrders.textContent = fmtNum(s.orders);
-      setCnt(cnt.reports, Number(s.reports) || 0); setCnt(cnt.support, Number(s.support) || 0);
+      setCnt(cnt.reports, Number(s.reports) || 0); setCnt(cnt.support, Number(s.support) || 0); setCnt(cnt.sellers, Number(s.sellers) || 0);
     };
     const aside = h("aside", { class: "acc-aside" },
       h("div", { class: "acc-card" },
@@ -3756,6 +3873,62 @@
       return;
     }
 
+    /* --- Продавцы: заявки на право продавать (обновление №20) --- */
+    if (tab === "sellers") {
+      let st = "pending";
+      const scope = seg("qscope", [["pending", "Новые"], ["approved", "Одобренные"], ["rejected", "Отклонённые"]], "pending");
+      const decide = (r, ok, note) => adminRpc("admin_seller_decide", { p_user: r.user_id, p_ok: ok, p_note: note || "" });
+      const load = async () => {
+        const my = st;
+        let rows;
+        try { rows = await adminRpc("admin_seller_requests", { p_status: my }); }
+        catch (e) { if (alive()) list.replaceChildren(errorState(e.message, load)); return; }
+        if (!alive() || my !== st) return;
+        if (!rows.length) {
+          empty(my === "pending" ? "Новых заявок нет" : my === "approved" ? "Одобренных продавцов пока нет" : "Отклонённых заявок нет",
+            my === "pending" ? "Когда кто-то захочет продавать, его заявка появится здесь." : "");
+          return;
+        }
+        list.replaceChildren(...rows.map((r) => {
+          const who = sellerTitle(r) + " (@" + r.nickname + ")";
+          const kind = sellerBadge(r);
+          const approve = h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: async (e) => {
+            const b = e.currentTarget;
+            b.disabled = true;
+            try { await decide(r, true); toast("Продавец одобрен", "success"); load(); loadStats(); }
+            catch (err) { b.disabled = false; toast(err.message, "error"); }
+          } }, icon("check"), "Одобрить");
+          const reject = h("button", { type: "button", class: "btn btn-ghost btn-sm danger-text", onclick: () => adminConfirm({
+            title: my === "approved" ? "Отозвать разрешение продавать?" : "Отклонить заявку?", name: who,
+            text: my === "approved" ? "Человек не сможет добавлять и менять объявления. Уже размещённые останутся на сайте — их можно удалить отдельно."
+              : "Человек увидит причину и сможет подать заявку снова.",
+            reasonLabel: "Причина (её увидит человек)", reasonHint: "Например: напишите, что именно вы продаёте и в каком городе",
+            label: my === "approved" ? "Отозвать" : "Отклонить", done: my === "approved" ? "Разрешение отозвано" : "Заявка отклонена",
+            run: (note) => decide(r, false, note), after: () => { load(); loadStats(); } }) },
+            my === "approved" ? "Отозвать разрешение" : "Отклонить");
+          return h("article", { class: "panel adm-row reveal", "data-seller": r.user_id },
+            avatarNode(r, "avatar-md"),
+            h("div", { class: "adm-body" },
+              h("div", { class: "adm-head" }, h("a", { class: "adm-title", href: "#/u/" + r.nickname }, sellerTitle(r)),
+                kind ? h("span", { class: "ord-st" }, kind) : null),
+              h("div", { class: "adm-meta" }, h("span", null, "@" + r.nickname), h("span", null, "на сайте с " + sinceDate(r.since)),
+                h("span", null, (my === "pending" ? "заявка: " : "решение: ") + relDate(my === "pending" ? r.updated_at : r.decided_at || r.updated_at)),
+                r.listings ? h("span", null, r.listings + " " + plural(r.listings, "объявление", "объявления", "объявлений")) : null,
+                r.phone ? h("a", { href: "tel:" + r.phone }, fmtPhone(r.phone)) : null),
+              r.about ? h("p", { class: "adm-text" }, r.about) : null,
+              my === "rejected" && r.note ? h("p", { class: "adm-text muted" }, "Причина отказа: " + r.note) : null,
+              h("div", { class: "adm-acts" }, my !== "approved" ? approve : null, my !== "rejected" ? reject : null)));
+        }));
+        reveal(list);
+      };
+      scope.addEventListener("change", () => { st = scope.querySelector("input:checked").value; list.replaceChildren(spin()); load(); });
+      content.append(
+        h("p", { class: "muted small note adm-lead" }, icon("info"), "Размещать объявления могут только одобренные продавцы. Телефон и текст заявки видит только администрация."),
+        h("div", { class: "ord-filters" }, scope), list);
+      await load();
+      return;
+    }
+
     // Поле поиска для вкладок «Люди» и «Отзывы»
     const searchBox = (placeholder, label, load) => {
       const q = h("input", { type: "search", maxlength: 60, placeholder, "aria-label": label, value: params.get("q") || "" });
@@ -3895,7 +4068,8 @@
           "Товары и услуги, запрещённые законом."
         ]),
         block("info", "Как работают объявления", [
-          "Смотреть объявления можно без регистрации, а подавать — после входа в аккаунт.",
+          DB20 ? "Смотреть объявления и покупать можно без регистрации. Чтобы продавать, войдите и подайте заявку — продавцов проверяет администрация."
+            : "Смотреть объявления можно без регистрации, а подавать — после входа в аккаунт.",
           "Объявление появляется сразу после публикации.",
           "Изменить или удалить своё объявление можно в личном кабинете.",
           C.ADMIN_CONTACT ? "Если забыли пароль, напишите администратору: " + C.ADMIN_CONTACT
@@ -4311,12 +4485,13 @@
       const missing = !!error && (error.code === "PGRST202" || /db_version/.test(error.message || ""));
       if (error && !missing) return;
       const v = missing ? 0 : Number(data) || 0;
-      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17 || (v >= 18) !== DB18 || (v >= 19) !== DB19) {
+      if ((v >= 13) !== DB13 || (v >= 16) !== DB16 || (v >= 17) !== DB17 || (v >= 18) !== DB18 || (v >= 19) !== DB19 || (v >= 20) !== DB20) {
         store.set("db13", v >= 13);
         store.set("db16", v >= 16);
         store.set("db17", v >= 17);
         store.set("db18", v >= 18);
         store.set("db19", v >= 19);
+        store.set("db20", v >= 20);
         let once = false;
         try { once = sessionStorage.getItem("db13flip") === "1"; sessionStorage.setItem("db13flip", "1"); } catch (e) { once = true; }
         if (!once) location.reload();
@@ -4347,6 +4522,7 @@
         if (user() || supportKey()) loadSupportUnread();
         if (user()) loadNewOrders();
         if (isAdmin) loadAdminTodo();
+        if (DB20 && user() && seller.status === "pending") loadSeller(true);
       }, 120000);
     }
     db.auth.onAuthStateChange((event, s) => {

@@ -73,7 +73,13 @@ const demoLog = () => [
   { id: 2, created_at: iso(3), action: "delete_listing", target: "объявление 77 «Продам аккаунт в игре, срочно, дёшево», продавец 0b1c", note: "Запрещённый товар, три жалобы", admin: "raitorinkus" },
   { id: 1, created_at: iso(50), action: "grant_admin", target: "аккаунт 5f2e", note: "", admin: null }
 ];
-function freshState() { return { log: [], orders: [], buyer: null, reports: [], threads: [], adminLog: [], admins: [], removed: [], goneUsers: [], reviews: [
+// Заявки продавцов (обновление №20): ждёт решения, одобрен, отклонён
+const demoSellers = () => ({
+  "u-priv": { status: "pending", about: "Продаю свои вещи и технику: телефон, велосипед, детскую коляску. Живу в Бельцах, отправляю почтой.", phone: "+37369111222", note: "", updated_at: iso(3), decided_at: null },
+  "u-shop-b": { status: "approved", about: "Магазин одежды в Кишинёве, свой склад.", phone: "+37360555666", note: "", updated_at: iso(400), decided_at: iso(390) },
+  "u-shop-a": { status: "rejected", about: "Продаю всё подряд, пишите.", phone: "+37360777888", note: "Напишите, что именно вы продаёте.", updated_at: iso(30), decided_at: iso(20) }
+});
+function freshState() { return { log: [], orders: [], buyer: null, reports: [], threads: [], adminLog: [], admins: [], sellers: {}, removed: [], goneUsers: [], reviews: [
   { id: 1, created_at: iso(30), role: "seller", rating: 5, text: "Быстро и вежливо, товар как на фото.", author_id: "u-priv", guest_name: null, target_id: "u-shop-a", author: priv },
 ] }; }
 
@@ -88,12 +94,18 @@ async function install(page, opts = {}) {
   page.__store = st;
   // По умолчанию тесты идут на «новой» базе (обновление №13 применено); keepFlag — признак в браузере задаёт сам тест
   // opts.db — номер обновления базы (по умолчанию 16, самое новое); opts.oldDb — база вообще без обновлений
-  const dbv = opts.oldDb ? 0 : (opts.db || 19);
+  const dbv = opts.oldDb ? 0 : (opts.db || 20);
   // opts.admin — вошедший пользователь администратор, в базе есть жалобы и обращения в поддержку;
   // opts.threads — переписки с поддержкой без прав администратора; opts.supportError — база отклоняет сообщение
   if (opts.admin) { st.reports = demoReports(); st.admins = [opts.userId || "u-shop-a"]; }
   if (opts.admin || opts.threads) st.threads = demoThreads();
   if (opts.adminLog) st.adminLog = demoLog();
+  // opts.seller — статус вошедшего как продавца: none, pending, rejected, open (на сайте нет администраторов);
+  // по умолчанию он одобрен. opts.sellers — в базе есть чужие заявки (см. demoSellers)
+  if (opts.sellers) st.sellers = demoSellers();
+  const sellerDefault = opts.seller || "approved";
+  if (sellerDefault === "pending") st.sellers[opts.userId || "u-shop-a"] = { status: "pending", about: "Продаю мёд со своей пасеки в Оргееве, около 40 банок в сезон.", phone: "+37360123456", note: "", updated_at: iso(2), decided_at: null };
+  if (sellerDefault === "rejected") st.sellers[opts.userId || "u-shop-a"] = { status: "rejected", about: "Продаю разное.", phone: "+37360123456", note: "Напишите, что именно вы продаёте и в каком городе.", updated_at: iso(20), decided_at: iso(5) };
   if (opts.removed) st.removed = opts.removed.slice();
   // opts.orders — в базе уже есть заказы (см. demoOrders); opts.buyer — сохранённый адрес покупателя
   if (opts.orders) st.orders = demoOrders();
@@ -105,6 +117,7 @@ async function install(page, opts = {}) {
     if (v >= 17 && localStorage.getItem('db17') === null) localStorage.setItem('db17', 'true');
     if (v >= 18 && localStorage.getItem('db18') === null) localStorage.setItem('db18', 'true');
     if (v >= 19 && localStorage.getItem('db19') === null) localStorage.setItem('db19', 'true');
+    if (v >= 20 && localStorage.getItem('db20') === null) localStorage.setItem('db20', 'true');
   } catch (e) {} }, dbv);
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   // Загрузка фото в хранилище: запоминаем, что и какого размера отправлено
@@ -179,10 +192,21 @@ async function install(page, opts = {}) {
       }
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(authed && st.buyer ? st.buyer : null) });
     }
+    // Одобрение продавцов (обновление №20): можно ли вошедшему продавать
+    const sellerOf = (id) => {
+      if (st.admins.includes(id)) return { status: "approved" };
+      if (st.sellers[id]) return st.sellers[id];
+      return { status: sellerDefault === "pending" || sellerDefault === "rejected" ? "none" : sellerDefault };
+    };
+    const sellerOk = () => dbv < 20 || (authed && ["approved", "open"].includes(sellerOf(me()).status));
+    if (table === "listings" && ["POST", "PATCH"].includes(req.method())) {
+      st.log.push({ listing_write: req.method(), ok: sellerOk() });
+      if (!sellerOk()) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: 'new row violates row-level security policy for table "listings"' }) });
+    }
     // Администрация и поддержка (обновление №19)
-    const fn = (url.pathname.match(/\/rpc\/((?:admin|support)_[a-z_]+|is_admin)$/) || [])[1];
+    const fn = (url.pathname.match(/\/rpc\/((?:admin|support|seller)_[a-z_]+|is_admin)$/) || [])[1];
     if (fn) {
-      if (dbv < 19) return noFn(fn);
+      if (dbv < 19 || (dbv < 20 && /seller/.test(fn))) return noFn(fn);
       const b = req.postDataJSON() || {};
       const admin = authed && st.admins.includes(me());
       const people = [shopA, shopB, priv, fresh].filter((r) => !st.goneUsers.includes(r.id));
@@ -212,12 +236,47 @@ async function install(page, opts = {}) {
         t.status = "open"; t.unread_admin += 1; t.updated_at = new Date().toISOString();
         return json(route, t.id);
       }
+      // --- заявка продавца ---
+      if (fn === "seller_status") {
+        if (!authed) return json(route, { status: "none" });
+        const r = sellerOf(me());
+        return json(route, r.status === "approved" || r.status === "open" || r.status === "none" ? { status: r.status }
+          : { status: r.status, about: r.about, phone: r.phone, note: r.note, at: r.updated_at });
+      }
+      if (fn === "seller_apply") {
+        st.log.push({ seller_apply: b, auth: authed });
+        if (!authed) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Войдите в аккаунт, чтобы подать заявку." }) });
+        if (opts.sellerError) return raise(opts.sellerError);
+        const about = String(b.p_about || "").trim();
+        if (about.length < 20 || about.length > 1000) return raise("Расскажите о себе и товарах подробнее: от 20 до 1000 знаков.");
+        if (!/^\+373\d{8}$/.test(String(b.p_phone || ""))) return raise("Укажите телефон Молдовы: +373 и 8 цифр.");
+        st.sellers[me()] = { status: "pending", about, phone: b.p_phone, note: "", updated_at: new Date().toISOString(), decided_at: null };
+        return json(route, "pending");
+      }
       // --- администрация ---
       st.log.push({ [fn]: b });
       if (!admin) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Это действие доступно только администрации сайта." }) });
       const note = (action, target) => st.adminLog.unshift({ id: 1 + st.adminLog.length, created_at: new Date().toISOString(), action, target, note: b.p_reason || "", admin: (byId(me()) || {}).nickname || null });
       if (fn === "admin_stats") return json(route, { users: people.length, listings: live.length, reviews: st.reviews.length, orders: st.orders.length,
-        reports: openReports().length, support: st.threads.filter((t) => t.status === "open" && t.unread_admin > 0).length });
+        reports: openReports().length, support: st.threads.filter((t) => t.status === "open" && t.unread_admin > 0).length,
+        sellers: dbv < 20 ? undefined : Object.keys(st.sellers).filter((id) => st.sellers[id].status === "pending" && byId(id)).length });
+      if (fn === "admin_seller_requests") {
+        const want = ["pending", "approved", "rejected"].includes(b.p_status) ? b.p_status : "pending";
+        return json(route, Object.keys(st.sellers).filter((id) => st.sellers[id].status === want && byId(id)).map((id) => { const u = byId(id), r = st.sellers[id];
+          return { user_id: id, status: r.status, about: r.about, phone: r.phone, note: r.note, updated_at: r.updated_at, decided_at: r.decided_at,
+            nickname: u.nickname, display_name: u.display_name, company_name: u.company_name, account_type: u.account_type, business_kind: u.business_kind, avatar: u.avatar, since: u.created_at,
+            listings: live.filter((x) => x.user_id === id).length }; }));
+      }
+      if (fn === "admin_seller_decide") {
+        const u = byId(b.p_user);
+        if (!u) return raise("Пользователь не найден.");
+        const was = (st.sellers[u.id] || {}).status;
+        if (!b.p_ok && String(b.p_note || "").trim().length < 3) return raise("Напишите причину — её увидит человек.");
+        st.sellers[u.id] = Object.assign({ about: "", phone: "" }, st.sellers[u.id], { status: b.p_ok ? "approved" : "rejected", note: b.p_ok ? "" : String(b.p_note).trim(), decided_at: new Date().toISOString() });
+        st.adminLog.unshift({ id: 1 + st.adminLog.length, created_at: new Date().toISOString(), action: b.p_ok ? "approve_seller" : was === "approved" ? "revoke_seller" : "reject_seller",
+          target: "аккаунт " + u.id + " @" + u.nickname, note: b.p_ok ? "" : String(b.p_note).trim(), admin: (byId(me()) || {}).nickname || null });
+        return json(route, b.p_ok ? "approved" : "rejected");
+      }
       if (fn === "admin_reports") {
         const open = b.p_open !== false;
         return json(route, st.reports.filter((r) => !r.closed_at === open && live.some((x) => x.id === r.listing_id)).map((r) => {

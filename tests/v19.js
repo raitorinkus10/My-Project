@@ -123,7 +123,7 @@ const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } e
   ok((await texts(p, '.acc-nav a[href="#/admin"]:not([hidden])')).join().replace(/\s+/g, '') === 'Администрация4', 'в кабинете ссылка «Администрация» со значком', await texts(p, '.acc-nav a[href="#/admin"]'));
   await p.click('.acc-nav a[href="#/admin"]'); await sleep(1100);
   ok(/Жалобы/.test(await p.textContent('.acc-title h1')) && (await texts(p, '.acc-stats dd')).join() === '4,14,4', 'кабинет администратора: сводка — люди, объявления, заказы', await texts(p, '.acc-stats dd'));
-  ok((await texts(p, '.acc-nav button.acc-tab')).join('|').replace(/\s+/g, '') === 'Жалобы3|Поддержка1|Люди|Отзывы|Журнал', 'разделы: жалобы, поддержка, люди, отзывы, журнал', await texts(p, '.acc-nav button.acc-tab'));
+  ok((await texts(p, '.acc-nav button.acc-tab')).join('|').replace(/\s+/g, '') === 'Жалобы3|Поддержка1|Продавцы|Люди|Отзывы|Журнал', 'разделы: жалобы, поддержка, продавцы, люди, отзывы, журнал', await texts(p, '.acc-nav button.acc-tab'));
   let rows = await texts(p, '.adm-row');
   ok(rows.length === 3 && /Nike Air Force/.test(rows[0]) && /Мошенничество: просит предоплату/.test(rows[0]) && /@ivan\.k/.test(rows[0]) && /жалоб на это объявление: 2/.test(rows[0]),
     'жалоба: товар, продавец, причина, сколько жалоб на объявление', rows[0]);
